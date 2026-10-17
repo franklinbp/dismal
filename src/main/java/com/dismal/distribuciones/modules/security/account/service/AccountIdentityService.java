@@ -51,9 +51,6 @@ public class AccountIdentityService {
     @Value("${app.account.ec-storefront-url:https://dismal.net}")
     private String ecuadorStorefrontUrl;
 
-    @Value("${app.account.pe-storefront-url:https://dismal.net.pe}")
-    private String peruStorefrontUrl;
-
     @Transactional
     public void issueVerification(User user, String country) {
         if (user == null || user.isEmailVerified()) {
@@ -207,7 +204,8 @@ public class AccountIdentityService {
     }
 
     private String storefrontUrl(String country) {
-        return "PE".equalsIgnoreCase(country) ? trimSlash(peruStorefrontUrl) : trimSlash(ecuadorStorefrontUrl);
+        com.dismal.distribuciones.modules.storefront.domain.StorefrontCountry.from(country);
+        return trimSlash(ecuadorStorefrontUrl);
     }
 
     private String trimSlash(String value) {

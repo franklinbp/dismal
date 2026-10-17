@@ -8,8 +8,13 @@ public record PriceListColumnSelection(
         boolean includeStock
 ) {
 
+    public PriceListColumnSelection {
+        includePeFinalPrice = false;
+        includePeDistributorPrice = false;
+    }
+
     public static PriceListColumnSelection all() {
-        return new PriceListColumnSelection(true, true, true, true, true);
+        return new PriceListColumnSelection(true, true, false, false, true);
     }
 
     public static PriceListColumnSelection fromNullable(

@@ -259,7 +259,7 @@ class SalesFlowIntegrationTest {
 
     @Test
     @WithMockUser(authorities = "ADMIN")
-    void confirmedSaleNumbersAreSequentialAndIndependentPerCountry() throws Exception {
+    void confirmedSaleNumbersAreSequentialInEcuadorAndRejectForeignSales() throws Exception {
         User client = createClient(false, BigDecimal.ZERO, BigDecimal.ZERO, 0);
         Software software = createSoftware(new BigDecimal("25.00"));
         createLicenses(software, 4);
@@ -274,19 +274,16 @@ class SalesFlowIntegrationTest {
                 client.getId(), SaleType.CASH, StorefrontCountry.EC,
                 software.getId(), new BigDecimal("25.00"), 1
         ).id());
-        SaleResponse peFirst = confirmSale(createSale(
-                client.getId(), SaleType.CASH, StorefrontCountry.PE,
-                software.getId(), new BigDecimal("25.00"), 1
-        ).id());
-        SaleResponse peSecond = confirmSale(createSale(
-                client.getId(), SaleType.CASH, StorefrontCountry.PE,
-                software.getId(), new BigDecimal("25.00"), 1
-        ).id());
+        mockMvc.perform(post("/api/v1/sales")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new CreateSaleRequest(
+                                client.getId(), SaleType.CASH, StorefrontCountry.PE,
+                                List.of(new SaleItemRequest(software.getId(), 1, new BigDecimal("25.00"), null))
+                        ))))
+                .andExpect(status().isBadRequest());
 
         assertThat(ecFirst.saleNumber()).isEqualTo("EC-10000");
         assertThat(ecSecond.saleNumber()).isEqualTo("EC-10001");
-        assertThat(peFirst.saleNumber()).isEqualTo("PE-20000");
-        assertThat(peSecond.saleNumber()).isEqualTo("PE-20001");
         assertThat(eventOutboxRepository.findAll())
                 .allMatch(event -> event.getPayloadJson().contains("\"saleNumber\""));
     }

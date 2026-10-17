@@ -100,4 +100,11 @@ describe('AdminSidebar', () => {
     expect(operationsContent).toHaveClass('max-h-[520px]');
 
   });
+  it('opens physical inventory separately from products', () => {
+    (usePathname as Mock).mockReturnValue('/admin/inventory/physical');
+    render(<AdminSidebar role="ADMIN" />);
+    expect(screen.getByRole('link', { name: /Existencias físicas/i })).toHaveAttribute('href', '/admin/inventory/physical');
+    expect(screen.getByRole('link', { name: /^Productos$/i })).toHaveAttribute('href', '/admin/inventory/products');
+  });
+
 });

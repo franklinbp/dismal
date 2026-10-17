@@ -167,9 +167,7 @@ public class WholesaleApplicationService {
         String digits = value.replaceAll("[^0-9+]", "");
         if (!digits.startsWith("+")) {
             String onlyDigits = digits.replaceAll("[^0-9]", "");
-            if (country == StorefrontCountry.PE && onlyDigits.length() == 9) {
-                value = "+51" + onlyDigits;
-            } else if (country == StorefrontCountry.EC && onlyDigits.length() == 10 && onlyDigits.startsWith("0")) {
+            if (onlyDigits.length() == 10 && onlyDigits.startsWith("0")) {
                 value = "+593" + onlyDigits.substring(1);
             }
         }

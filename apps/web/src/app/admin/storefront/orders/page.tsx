@@ -15,7 +15,7 @@ type StorefrontOrder = {
   orderId: string;
   orderNumber: string;
   status: string;
-  country: "EC" | "PE";
+  country: "EC";
   currency: string;
   customerType: "FINAL" | "DISTRIBUTOR";
   checkoutMethod: "BANK_TRANSFER" | "CUSTOMER_CREDIT";
@@ -52,7 +52,7 @@ type PaymentAccount = {
   currency: string;
   active: boolean;
   defaultAccount: boolean;
-  countryCode?: "EC" | "PE";
+  countryCode?: "EC";
   publicForStorefront: boolean;
   bankName?: string;
   accountHolder?: string;

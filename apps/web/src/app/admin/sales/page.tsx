@@ -80,7 +80,7 @@ type AdminUserPayload = {
   email: string;
   phone: string | null;
   role: "CUSTOMER";
-  country: "EC" | "PE";
+  country: "EC";
   enabled: boolean;
   taxId: string | null;
   billingEmail: string;
@@ -114,8 +114,6 @@ type Software = {
   price: number;
   ecFinalPrice?: number | null;
   ecDistributorPrice?: number | null;
-  peFinalPrice?: number | null;
-  peDistributorPrice?: number | null;
 };
 
 type StockSummary = {
@@ -138,8 +136,8 @@ type Sale = {
   saleNumber?: string | null;
   clientId: string;
   saleType: string;
-  country?: "EC" | "PE";
-  currency?: "USD" | "PEN";
+  country?: "EC";
+  currency?: "USD";
   status: string;
   total: number;
   paid: number;
@@ -286,27 +284,13 @@ function getPaymentMethodLabel(method: string) {
 
 function resolveSegmentUnitPrice(
   product: Software | undefined,
-  marketCode: "EC" | "PE",
+  marketCode: "EC",
   customerType: "FINAL" | "DISTRIBUTOR"
 ) {
   if (!product) return 0;
-  if (marketCode === "EC" && customerType === "FINAL") {
-    return Number(product.ecFinalPrice ?? product.price ?? 0);
-  }
-  if (marketCode === "EC" && customerType === "DISTRIBUTOR") {
-    return Number(product.ecDistributorPrice ?? product.ecFinalPrice ?? product.price ?? 0);
-  }
-  if (marketCode === "PE" && customerType === "FINAL") {
-    return Number(product.peFinalPrice ?? product.ecFinalPrice ?? product.price ?? 0);
-  }
-  return Number(
-    product.peDistributorPrice
-    ?? product.peFinalPrice
-    ?? product.ecDistributorPrice
-    ?? product.ecFinalPrice
-    ?? product.price
-    ?? 0
-  );
+  return Number(customerType === "DISTRIBUTOR"
+    ? product.ecDistributorPrice ?? product.ecFinalPrice ?? product.price ?? 0
+    : product.ecFinalPrice ?? product.price ?? 0);
 }
 
 export default function AdminSalesPage() {
@@ -360,7 +344,7 @@ export default function AdminSalesPage() {
   const [newSale, setNewSale] = useState({
     clientId: "",
     saleType: "CASH",
-    marketCode: "EC" as "EC" | "PE",
+    marketCode: "EC" as "EC",
     items: [{ softwareId: "", quantity: 1, unitPrice: 0, selectedLicenseIds: [] }] as CreateItem[],
   });
   const defaultDeliveryChannels = { email: true, whatsapp: true };
@@ -450,7 +434,7 @@ export default function AdminSalesPage() {
   const applySegmentPricesToItems = useCallback(
     (
       items: CreateItem[],
-      marketCode: "EC" | "PE",
+      marketCode: "EC",
       customerType: "FINAL" | "DISTRIBUTOR"
     ) =>
       items.map((item) => {
@@ -1952,7 +1936,7 @@ export default function AdminSalesPage() {
                     className="rounded-xl border border-smoke/60 bg-white px-3 py-2"
                     value={newSale.marketCode}
                     onChange={(event) => {
-                      const nextMarketCode = event.target.value as "EC" | "PE";
+                      const nextMarketCode = event.target.value as "EC";
                       setNewSale((prev) => ({
                         ...prev,
                         clientId: "",

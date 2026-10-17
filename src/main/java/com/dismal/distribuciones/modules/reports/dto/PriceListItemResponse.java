@@ -10,7 +10,5 @@ public record PriceListItemResponse(
         BigDecimal price,
         BigDecimal ecFinalPrice,
         BigDecimal ecDistributorPrice,
-        BigDecimal peFinalPrice,
-        BigDecimal peDistributorPrice,
         long availableStock
 ) {}

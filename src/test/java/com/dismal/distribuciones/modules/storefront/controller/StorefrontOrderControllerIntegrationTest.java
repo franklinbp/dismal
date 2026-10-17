@@ -543,8 +543,6 @@ class StorefrontOrderControllerIntegrationTest {
                 .build());
         pricingService.upsertPrice(software.getId(), PriceListType.EC_FINAL, new BigDecimal("50.00"));
         pricingService.upsertPrice(software.getId(), PriceListType.EC_DISTRIBUTOR, new BigDecimal("30.00"));
-        pricingService.upsertPrice(software.getId(), PriceListType.PE_FINAL, new BigDecimal("140.00"));
-        pricingService.upsertPrice(software.getId(), PriceListType.PE_DISTRIBUTOR, new BigDecimal("95.00"));
 
         User customer = userRepository.save(User.builder()
                 .firstname("Cliente")

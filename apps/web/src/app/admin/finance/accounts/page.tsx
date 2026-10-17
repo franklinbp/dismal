@@ -12,7 +12,7 @@ import { formatDateTime } from "@/lib/format";
 type AccountType = "CASH" | "BANK" | "WALLET" | "OTHER";
 type PaymentAccount = {
   id: string; name: string; type: AccountType; currency: string; active: boolean;
-  defaultAccount: boolean; countryCode?: "EC" | "PE"; publicForStorefront: boolean;
+  defaultAccount: boolean; countryCode?: "EC"; publicForStorefront: boolean;
   bankName?: string; accountHolder?: string; accountNumber?: string; accountType?: string; taxId?: string;
 };
 type AccountUsage = { account: PaymentAccount; recordedIncome: number; paymentCount: number; lastMovementAt?: string };
@@ -24,7 +24,7 @@ type MovementPage = { content: Movement[]; page: number; size: number; totalElem
 
 const labels: Record<AccountType, string> = { BANK: "Banco", CASH: "Caja", WALLET: "Billetera", OTHER: "Otra" };
 const newAccount = {
-  id: "", name: "", type: "BANK" as AccountType, countryCode: "EC" as "EC" | "PE", currency: "USD",
+  id: "", name: "", type: "BANK" as AccountType, countryCode: "EC" as "EC", currency: "USD",
   active: true, defaultAccount: false, publicForStorefront: false, bankName: "", accountHolder: "",
   accountNumber: "", accountType: "Ahorros", taxId: "",
 };

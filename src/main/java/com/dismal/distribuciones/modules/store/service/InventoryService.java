@@ -33,6 +33,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class InventoryService {
 
+    private final SerialStockService serialStockService;
     private final LicenseRepository licenseRepository;
     private final SoftwareRepository softwareRepository;
     private final UserRepository userRepository;
@@ -55,18 +56,36 @@ public class InventoryService {
     @Transactional
     public LicenseResponse createLicense(CreateLicenseRequest request) {
         validateCreateRequest(request);
-        Software software = softwareRepository.findById(request.softwareId())
+        Software software = softwareRepository.findByIdForUpdate(request.softwareId())
                 .orElseThrow(() -> new ResourceNotFoundException("Software not found with ID: " + request.softwareId()));
 
+        String serial = request.licenseKey().trim();
+        if (licenseRepository.findBySoftwareId(software.getId()).stream()
+                .anyMatch(existing -> serial.equalsIgnoreCase(existing.getLicenseKey().trim()))) {
+            throw new ConflictException("El numero de serie ya existe para este producto: " + serial);
+        }
+        if (Boolean.TRUE.equals(software.getPhysicalProduct())) {
+            if (!Boolean.TRUE.equals(software.getSerialTracked()) && software.getStockQuantity() != null
+                    && software.getStockQuantity() > 1) {
+                throw new BadRequestException("Registra en una sola carga todas las series de las existencias actuales.");
+            }
+            if (request.maxActivations() != null && request.maxActivations() != 1) {
+                throw new BadRequestException("Cada numero de serie fisico representa una sola unidad.");
+            }
+            software.setSerialTracked(true);
+            softwareRepository.save(software);
+        }
         License license = License.builder()
-                .licenseKey(request.licenseKey())
+                .licenseKey(serial)
                 .purchasePrice(request.purchasePrice())
                 .maxActivations(request.maxActivations() != null ? request.maxActivations() : 1)
                 .status(LicenseStatus.ACTIVE)
                 .software(software)
                 .build();
 
-        return toLicenseResponse(licenseRepository.save(license));
+        License saved = licenseRepository.saveAndFlush(license);
+        serialStockService.refresh(saved.getSoftware().getId());
+        return toLicenseResponse(saved);
     }
 
     @Transactional
@@ -74,6 +93,20 @@ public class InventoryService {
         if (request == null || request.licenses() == null || request.licenses().isEmpty()) {
             throw new BadRequestException("Bulk licenses payload is required.");
         }
+        var counts = request.licenses().stream().peek(this::validateCreateRequest)
+                .collect(java.util.stream.Collectors.groupingBy(CreateLicenseRequest::softwareId, java.util.stream.Collectors.counting()));
+        counts.entrySet().stream().sorted(java.util.Map.Entry.comparingByKey()).forEach(entry -> {
+            Software product = softwareRepository.findByIdForUpdate(entry.getKey())
+                    .orElseThrow(() -> new ResourceNotFoundException("Producto no encontrado."));
+            if (Boolean.TRUE.equals(product.getPhysicalProduct()) && !Boolean.TRUE.equals(product.getSerialTracked())) {
+                int currentStock = product.getStockQuantity() != null ? product.getStockQuantity() : 0;
+                if (entry.getValue() < currentStock) {
+                    throw new BadRequestException("Ingresa todas las series de las " + currentStock + " unidades actuales de " + product.getName() + ".");
+                }
+                product.setSerialTracked(true);
+                softwareRepository.save(product);
+            }
+        });
         return request.licenses().stream()
                 .map(this::createLicense)
                 .toList();
@@ -84,6 +117,10 @@ public class InventoryService {
         License license = licenseRepository.findById(licenseId)
                 .orElseThrow(() -> new ResourceNotFoundException("License not found with ID: " + licenseId));
 
+        if (Boolean.TRUE.equals(license.getSoftware().getPhysicalProduct())
+                && license.getUsedActivations() > 0) {
+            throw new ConflictException("Una serie entregada no se puede reactivar ni modificar.");
+        }
         if (request.status() != null) {
             license.setStatus(request.status());
         }
@@ -94,7 +131,10 @@ public class InventoryService {
                 license.setStatus(LicenseStatus.INACTIVE);
             }
         }
-        return toLicenseResponse(licenseRepository.save(license));
+        License saved = licenseRepository.saveAndFlush(license);
+        serialStockService.refresh(saved.getSoftware().getId());
+        validateReservedStock(saved.getSoftware());
+        return toLicenseResponse(saved);
     }
 
     @Transactional
@@ -105,6 +145,9 @@ public class InventoryService {
             throw new ConflictException("No se puede eliminar una licencia con activaciones usadas.");
         }
         licenseRepository.delete(license);
+        licenseRepository.flush();
+        serialStockService.refresh(license.getSoftware().getId());
+        validateReservedStock(license.getSoftware());
     }
 
     @Transactional(readOnly = true)
@@ -139,6 +182,12 @@ public class InventoryService {
                     );
                 })
                 .toList();
+    }
+
+    private void validateReservedStock(Software product) {
+        if (Boolean.TRUE.equals(product.getSerialTracked()) && product.getStockQuantity() < product.getReservedQuantity()) {
+            throw new ConflictException("No se puede retirar una unidad reservada para un pedido.");
+        }
     }
 
     private void validateCreateRequest(CreateLicenseRequest request) {

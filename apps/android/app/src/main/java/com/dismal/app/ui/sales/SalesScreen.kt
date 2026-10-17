@@ -185,7 +185,7 @@ fun SalesScreen(viewModel: SaleViewModel) {
                                     )
                                 }
                                 Text(
-                                    if (sale.country == "PE") "Perú" else "Ecuador",
+                                    "Ecuador",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = palette.textSecondary,
                                 )
@@ -233,10 +233,8 @@ private enum class PriceMode(
     val label: String,
     val country: String,
 ) {
-    EC_FINAL("Ecuador · Cliente final", "EC"),
-    EC_DISTRIBUTOR("Ecuador · Distribuidor", "EC"),
-    PE_FINAL("Perú · Cliente final", "PE"),
-    PE_DISTRIBUTOR("Perú · Distribuidor", "PE"),
+    EC_FINAL("Precio al público (USD)", "EC"),
+    EC_DISTRIBUTOR("Precio distribuidor (USD)", "EC"),
 }
 
 private enum class SaleTypeOption(
@@ -295,8 +293,6 @@ private fun AddSaleDialog(
         return when (mode) {
             PriceMode.EC_FINAL -> product.ecFinalPrice ?: product.price
             PriceMode.EC_DISTRIBUTOR -> product.ecDistributorPrice ?: product.ecFinalPrice ?: product.price
-            PriceMode.PE_FINAL -> product.peFinalPrice ?: product.ecFinalPrice ?: product.price
-            PriceMode.PE_DISTRIBUTOR -> product.peDistributorPrice ?: product.peFinalPrice ?: product.ecFinalPrice ?: product.price
         }
     }
 
@@ -701,6 +697,6 @@ private fun formatMoney(
     value: Double,
     currency: String,
 ): String {
-    val prefix = if (currency.uppercase(Locale.US) == "PEN") "S/ " else "$"
+    val prefix = "$"
     return prefix + String.format(Locale.US, "%.2f", value)
 }

@@ -70,6 +70,8 @@ public class StorefrontFulfillmentService {
     }
 
     private SaleResponse createAndConfirmSale(StorefrontOrder order, SaleType saleType) {
+        // Release this order's serialized units inside the same transaction before allocating them.
+        physicalInventoryService.releaseConfirmedSerialReservations(order);
         SaleResponse createdSale = salesService.createSale(new CreateSaleRequest(
                 order.getCustomer().getId(),
                 saleType,

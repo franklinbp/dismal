@@ -7,8 +7,8 @@ export type StorefrontUser = {
   email: string;
   role: string;
   customerType: "FINAL" | "DISTRIBUTOR";
-  country: "EC" | "PE";
-  currency: "USD" | "PEN";
+  country: "EC";
+  currency: "USD";
   marketActive: boolean;
   firstName?: string;
   lastName?: string;
@@ -25,7 +25,7 @@ export type StorefrontUser = {
 
 export type WholesaleApplication = {
   id: string;
-  country: "EC" | "PE";
+  country: "EC";
   businessName: string;
   taxId: string;
   phone: string;
@@ -66,14 +66,14 @@ export async function authenticate(email: string, password: string): Promise<str
 
 export async function fetchCurrentUser(
   token: string,
-  country: "EC" | "PE"
+  country: "EC"
 ): Promise<StorefrontUser> {
   return apiRequest<StorefrontUser>(`/api/v1/users/me?country=${country}`, {
     headers: { Accept: "application/json", Authorization: `Bearer ${token}` }
   });
 }
 
-export async function requestPasswordReset(email: string, country: "EC" | "PE"): Promise<string> {
+export async function requestPasswordReset(email: string, country: "EC"): Promise<string> {
   const result = await apiRequest<{ message: string }>("/api/v1/auth/account/forgot-password", {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
@@ -100,7 +100,7 @@ export async function verifyEmail(token: string): Promise<string> {
   return result.message;
 }
 
-export async function resendVerification(token: string, country: "EC" | "PE"): Promise<string> {
+export async function resendVerification(token: string, country: "EC"): Promise<string> {
   const result = await apiRequest<{ message: string }>(
     `/api/v1/account/resend-verification?country=${country}`,
     {
@@ -113,7 +113,7 @@ export async function resendVerification(token: string, country: "EC" | "PE"): P
 
 export async function updateProfile(
   token: string,
-  country: "EC" | "PE",
+  country: "EC",
   profile: Pick<StorefrontUser, "firstName" | "lastName" | "phone" | "taxId" | "billingEmail">
 ): Promise<StorefrontUser> {
   return apiRequest<StorefrontUser>("/api/v1/account/profile", {
@@ -138,7 +138,7 @@ export async function changePassword(
 
 export async function fetchLatestWholesaleApplication(
   token: string,
-  country: "EC" | "PE"
+  country: "EC"
 ): Promise<WholesaleApplication | null> {
   return apiRequest<WholesaleApplication | null>(
     `/api/v1/account/wholesale-applications/latest?country=${country}`,
@@ -151,7 +151,7 @@ export async function fetchLatestWholesaleApplication(
 export async function submitWholesaleApplication(
   token: string,
   application: {
-    country: "EC" | "PE";
+    country: "EC";
     businessName: string;
     taxId: string;
     phone: string;

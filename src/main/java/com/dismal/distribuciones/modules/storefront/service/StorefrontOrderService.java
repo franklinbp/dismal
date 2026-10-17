@@ -373,9 +373,7 @@ public class StorefrontOrderService {
         String digits = trimmed.replaceAll("[^0-9+]", "");
         if (!digits.startsWith("+")) {
             String onlyDigits = digits.replaceAll("[^0-9]", "");
-            if (country == StorefrontCountry.PE && onlyDigits.length() == 9) {
-                trimmed = "+51" + onlyDigits;
-            } else if (country == StorefrontCountry.EC && onlyDigits.length() == 10 && onlyDigits.startsWith("0")) {
+            if (onlyDigits.length() == 10 && onlyDigits.startsWith("0")) {
                 trimmed = "+593" + onlyDigits.substring(1);
             }
         }

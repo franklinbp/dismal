@@ -31,6 +31,7 @@ public class StoreService {
     private final SaleRepository saleRepository;
     private final SalesService salesService;
     private final PricingService pricingService;
+    private final com.dismal.distribuciones.modules.pricing.repository.PriceListItemRepository priceListItemRepository;
 
     @Transactional
     public Software saveSoftware(Software software) {
@@ -89,10 +90,14 @@ public class StoreService {
         if (!softwareRepository.existsById(id)) {
             throw new ResourceNotFoundException("Software not found with ID: " + id);
         }
+        if (!saleRepository.findSaleIdsBySoftwareId(id).isEmpty()) {
+            throw new ConflictException("El producto tiene ventas registradas. No se puede eliminar su historial.");
+        }
         long licenseCount = licenseRepository.countBySoftwareId(id);
         if (licenseCount > 0) {
-            throw new ConflictException("No se puede eliminar el producto porque tiene licencias asociadas.");
+            throw new ConflictException("No se puede eliminar el producto porque tiene series asociadas. Elimina primero las unidades sin entregas.");
         }
+        priceListItemRepository.deleteBySoftwareId(id);
         softwareRepository.deleteById(id);
     }
 
@@ -111,6 +116,7 @@ public class StoreService {
             }
         }
         licenseRepository.deleteBySoftwareId(id);
+        priceListItemRepository.deleteBySoftwareId(id);
         softwareRepository.deleteById(id);
     }
 
@@ -172,7 +178,18 @@ public class StoreService {
         target.setBarcode(source.getBarcode());
         target.setBrand(source.getBrand());
         target.setPhysicalProduct(Boolean.TRUE.equals(source.getPhysicalProduct()));
-        target.setStockQuantity(source.getStockQuantity() != null ? Math.max(0, source.getStockQuantity()) : 0);
+        if (Boolean.TRUE.equals(target.getSerialTracked())) {
+            if (!Boolean.TRUE.equals(source.getPhysicalProduct())) {
+                throw new ConflictException("Un producto con series no se puede convertir en digital.");
+            }
+        } else if (Boolean.TRUE.equals(source.getSerialTracked())) {
+            // Existing quantity-only stock is reconciled when all its series are entered.
+            if (target.getStockQuantity() == null || target.getStockQuantity() == 0) {
+                target.setSerialTracked(true);
+            }
+        } else {
+            target.setStockQuantity(source.getStockQuantity() != null ? Math.max(0, source.getStockQuantity()) : 0);
+        }
         if (!Boolean.TRUE.equals(target.getPhysicalProduct())) {
             target.setReservedQuantity(0);
         }

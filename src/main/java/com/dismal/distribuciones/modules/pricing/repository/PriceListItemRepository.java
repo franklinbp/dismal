@@ -12,6 +12,8 @@ import java.util.UUID;
 
 public interface PriceListItemRepository extends JpaRepository<PriceListItem, UUID> {
 
+    void deleteBySoftwareId(UUID softwareId);
+
     Optional<PriceListItem> findByPriceListIdAndSoftwareId(UUID priceListId, UUID softwareId);
 
     @Query("""

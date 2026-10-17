@@ -12,13 +12,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class SaleNumberService {
 
     public static final long ECUADOR_FIRST_NUMBER = 10_000L;
-    public static final long PERU_FIRST_NUMBER = 20_000L;
 
     private final SaleNumberCounterRepository counterRepository;
 
     @Transactional
     public long nextNumber(StorefrontCountry country) {
-        StorefrontCountry market = country != null ? country : StorefrontCountry.EC;
+        StorefrontCountry market = StorefrontCountry.from(country != null ? country.name() : null);
         SaleNumberCounter counter = counterRepository.findByCountryForUpdate(market)
                 .orElseGet(() -> counterRepository.saveAndFlush(SaleNumberCounter.builder()
                         .country(market)
@@ -40,6 +39,6 @@ public class SaleNumberService {
     }
 
     private long firstNumber(StorefrontCountry country) {
-        return country == StorefrontCountry.PE ? PERU_FIRST_NUMBER : ECUADOR_FIRST_NUMBER;
+        return ECUADOR_FIRST_NUMBER;
     }
 }

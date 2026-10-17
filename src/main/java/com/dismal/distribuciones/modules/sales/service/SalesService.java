@@ -58,6 +58,7 @@ public class SalesService {
     private final SaleRepository saleRepository;
     private final SoftwareRepository softwareRepository;
     private final UserRepository userRepository;
+    private final com.dismal.distribuciones.modules.store.service.SerialStockService serialStockService;
     private final LicenseRepository licenseRepository;
     private final AccountsReceivableRepository accountsReceivableRepository;
     private final SaleFulfillmentRepository saleFulfillmentRepository;
@@ -291,7 +292,8 @@ public class SalesService {
                 licenses.add(license);
             }
             if (!licenses.isEmpty()) {
-                licenseRepository.saveAll(licenses);
+                licenseRepository.saveAllAndFlush(licenses);
+            licenses.stream().map(l -> l.getSoftware().getId()).distinct().forEach(serialStockService::refresh);
             }
             saleFulfillmentRepository.deleteBySaleId(sale.getId());
         }
@@ -415,7 +417,8 @@ public class SalesService {
         List<com.dismal.distribuciones.modules.sales.dto.SaleItemRequest> requestItems = toSaleItemRequests(sale);
         for (int index = 0; index < sale.getItems().size(); index++) {
             SaleItem item = sale.getItems().get(index);
-            if (Boolean.TRUE.equals(item.getSoftware().getPhysicalProduct())) {
+            if (Boolean.TRUE.equals(item.getSoftware().getPhysicalProduct())
+                    && !Boolean.TRUE.equals(item.getSoftware().getSerialTracked())) {
                 continue;
             }
             com.dismal.distribuciones.modules.sales.dto.SaleItemRequest requestItem = requestItems.get(index);
@@ -424,6 +427,11 @@ public class SalesService {
                 continue;
             }
             int available = availableActivations(item.getSoftware().getId(), required, requestItem.selectedLicenseIds());
+            if (Boolean.TRUE.equals(item.getSoftware().getSerialTracked())) {
+                Software product = softwareRepository.findByIdForUpdate(item.getSoftware().getId()).orElseThrow();
+                int reserved = product.getReservedQuantity() != null ? product.getReservedQuantity() : 0;
+                available = Math.min(available, Math.max(0, product.getStockQuantity() - reserved));
+            }
             if (available < required) {
                 throw new InsufficientStockException("Not enough activations for software ID: " +
                         item.getSoftware().getId());
@@ -499,7 +507,8 @@ public class SalesService {
 
         for (int index = 0; index < sale.getItems().size(); index++) {
             SaleItem item = sale.getItems().get(index);
-            if (Boolean.TRUE.equals(item.getSoftware().getPhysicalProduct())) {
+            if (Boolean.TRUE.equals(item.getSoftware().getPhysicalProduct())
+                    && !Boolean.TRUE.equals(item.getSoftware().getSerialTracked())) {
                 continue;
             }
             com.dismal.distribuciones.modules.sales.dto.SaleItemRequest requestItem = requestItems.get(index);
@@ -537,7 +546,8 @@ public class SalesService {
         }
 
         if (!updates.isEmpty()) {
-            licenseRepository.saveAll(updates.values());
+            licenseRepository.saveAllAndFlush(updates.values());
+            updates.values().stream().map(l -> l.getSoftware().getId()).distinct().forEach(serialStockService::refresh);
         }
 
         List<SaleFulfillment> fulfillments = activationAssignments.stream()
@@ -702,7 +712,8 @@ public class SalesService {
             licenses.add(license);
         }
         if (!licenses.isEmpty()) {
-            licenseRepository.saveAll(licenses);
+            licenseRepository.saveAllAndFlush(licenses);
+            licenses.stream().map(l -> l.getSoftware().getId()).distinct().forEach(serialStockService::refresh);
         }
         saleFulfillmentRepository.deleteBySaleId(sale.getId());
     }

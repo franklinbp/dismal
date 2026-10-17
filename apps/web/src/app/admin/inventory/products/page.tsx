@@ -22,6 +22,7 @@ type Product = {
   barcode?: string | null;
   brand?: string | null;
   physicalProduct?: boolean;
+  serialTracked?: boolean;
   stockQuantity?: number | null;
   reservedQuantity?: number | null;
 };
@@ -44,8 +45,6 @@ type Customer = {
 type PriceListSelection = {
   includeEcFinalPrice: boolean;
   includeEcDistributorPrice: boolean;
-  includePeFinalPrice: boolean;
-  includePeDistributorPrice: boolean;
   includeStock: boolean;
 };
 
@@ -60,8 +59,6 @@ type PriceListAction =
 const defaultPriceListSelection: PriceListSelection = {
   includeEcFinalPrice: true,
   includeEcDistributorPrice: true,
-  includePeFinalPrice: false,
-  includePeDistributorPrice: false,
   includeStock: true,
 };
 
@@ -113,10 +110,7 @@ export default function AdminProductsPage() {
   const loadProducts = useCallback(async () => {
     const data = await apiFetch<Product[]>("/api/backend/api/v1/store/products");
     setProducts(data);
-    if (!selected && data.length > 0 && !isCreating) {
-      setSelected(data[0]);
-    }
-  }, [selected, isCreating]);
+  }, []);
 
   const loadStock = useCallback(async () => {
     const data = await apiFetch<StockSummary[]>("/api/backend/api/v1/inventory/stock");
@@ -166,7 +160,7 @@ export default function AdminProductsPage() {
       name: selected.name || "",
       description: selected.description || "",
       ecFinalPrice: String(selected.ecFinalPrice ?? selected.price ?? ""),
-      ecDistributorPrice: String(selected.ecDistributorPrice ?? ""),
+      ecDistributorPrice: String(selected.ecDistributorPrice ?? selected.ecFinalPrice ?? selected.price ?? ""),
       platform: selected.platform || "",
       imageUrl: selected.imageUrl || "",
       sku: selected.sku || "",
@@ -190,7 +184,7 @@ export default function AdminProductsPage() {
       if (
         !form.name.trim()
         || [ecFinalPrice, ecDistributorPrice].some(
-          (value) => Number.isNaN(value) || value <= 0
+          (value) => !Number.isFinite(value) || value <= 0
         )
       ) {
         setError("Completa el nombre y los precios de Ecuador para guardar.");
@@ -208,7 +202,8 @@ export default function AdminProductsPage() {
         barcode: form.barcode.trim() || null,
         brand: form.brand.trim() || null,
         physicalProduct: form.physicalProduct,
-        stockQuantity: form.physicalProduct ? Math.max(0, Number(form.stockQuantity) || 0) : 0,
+        serialTracked: form.physicalProduct,
+        stockQuantity: 0,
       };
       const created = await apiFetch<Product>("/api/backend/api/v1/store/products", {
         method: "POST",
@@ -233,7 +228,7 @@ export default function AdminProductsPage() {
       if (
         !form.name.trim()
         || [ecFinalPrice, ecDistributorPrice].some(
-          (value) => Number.isNaN(value) || value <= 0
+          (value) => !Number.isFinite(value) || value <= 0
         )
       ) {
         setError("Completa el nombre y los precios de Ecuador para guardar.");
@@ -251,7 +246,8 @@ export default function AdminProductsPage() {
         barcode: form.barcode.trim() || null,
         brand: form.brand.trim() || null,
         physicalProduct: form.physicalProduct,
-        stockQuantity: form.physicalProduct ? Math.max(0, Number(form.stockQuantity) || 0) : 0,
+        serialTracked: form.physicalProduct,
+        stockQuantity: 0,
       };
       const updated = await apiFetch<Product>(`/api/backend/api/v1/store/products/${selected.id}`, {
         method: "PUT",
@@ -268,9 +264,10 @@ export default function AdminProductsPage() {
 
   const handleDelete = async () => {
     if (!selected) return;
+    if (!window.confirm(`¿Eliminar el producto ${selected.name}?`)) return;
     setError(null);
     try {
-      await apiFetch(`/api/backend/api/v1/store/product/${selected.id}?force=true`, { method: "DELETE" });
+      await apiFetch(`/api/backend/api/v1/store/product/${selected.id}`, { method: "DELETE" });
       setSelected(null);
       setIsCreating(false);
       await loadProducts();
@@ -360,8 +357,6 @@ export default function AdminProductsPage() {
         includeXlsx: true,
         includeEcFinalPrice: priceListSelection.includeEcFinalPrice,
         includeEcDistributorPrice: priceListSelection.includeEcDistributorPrice,
-        includePeFinalPrice: priceListSelection.includePeFinalPrice,
-        includePeDistributorPrice: priceListSelection.includePeDistributorPrice,
         includeStock: priceListSelection.includeStock,
         sendWhatsapp: action === "send-whatsapp",
       };
@@ -426,8 +421,6 @@ export default function AdminProductsPage() {
       format,
       includeEcFinalPrice: String(priceListSelection.includeEcFinalPrice),
       includeEcDistributorPrice: String(priceListSelection.includeEcDistributorPrice),
-      includePeFinalPrice: String(priceListSelection.includePeFinalPrice),
-      includePeDistributorPrice: String(priceListSelection.includePeDistributorPrice),
       includeStock: String(priceListSelection.includeStock),
     });
     return `/api/backend/api/v1/reports/price-list?${params.toString()}`;
@@ -478,16 +471,17 @@ export default function AdminProductsPage() {
   const canSave =
     form.name.trim().length > 0 &&
     [ecFinalPriceValue, ecDistributorPriceValue].every(
-      (value) => !Number.isNaN(value) && value > 0
+      (value) => Number.isFinite(value) && value > 0
     );
   const missingPriceFields = [
-    { label: "EC Final", value: ecFinalPriceValue },
-    { label: "EC Distribuidor", value: ecDistributorPriceValue },
+    { label: "Precio al público", value: ecFinalPriceValue },
+    { label: "Precio distribuidor (mayorista)", value: ecDistributorPriceValue },
   ].filter((item) => Number.isNaN(item.value) || item.value <= 0);
   const emailReady = sendForm.toEmail.trim().length > 0 && sendForm.subject.trim().length > 0;
   const whatsappReady = sendForm.whatsappPhone.trim().length > 0;
   const selectionAllChecked = Object.values(priceListSelection).every(Boolean);
   const selectedColumnsCount = Object.values(priceListSelection).filter(Boolean).length;
+  const hasSelectedPrice = priceListSelection.includeEcFinalPrice || priceListSelection.includeEcDistributorPrice;
   const priceListActionMeta: Record<PriceListAction, { title: string; description: string; confirmLabel: string }> = {
     "download-pdf": {
       title: "Descargar PDF",
@@ -843,7 +837,8 @@ export default function AdminProductsPage() {
                       <label className="label-pill">Nombre</label>
                       <input
                         className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
-                        placeholder="Ej: Office 365, Canva Pro, Windows 11"
+                        aria-label="Nombre del producto"
+                        placeholder="Ej: Taladro, impresora, equipo"
                         value={form.name}
                         onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))}
                       />
@@ -884,7 +879,12 @@ export default function AdminProductsPage() {
                       <div><label className="label-pill">SKU</label><input className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" value={form.sku} onChange={(event) => setForm((prev) => ({ ...prev, sku: event.target.value }))} /></div>
                       <div><label className="label-pill">Marca</label><input className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" value={form.brand} onChange={(event) => setForm((prev) => ({ ...prev, brand: event.target.value }))} /></div>
                       <div><label className="label-pill">Código de barras</label><input className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" value={form.barcode} onChange={(event) => setForm((prev) => ({ ...prev, barcode: event.target.value }))} /></div>
-                      {form.physicalProduct ? <div><label className="label-pill">Existencias</label><input type="number" min={0} step={1} className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" value={form.stockQuantity} onChange={(event) => setForm((prev) => ({ ...prev, stockQuantity: event.target.value }))} /></div> : null}
+                      {form.physicalProduct ? <div className="rounded-lg bg-cyan-50 p-3 text-sm">
+                        <p>Las existencias se ingresan por número de serie, una serie por unidad.</p>
+                        <button type="button" className="mt-2 font-semibold text-cyan-700 underline" onClick={() => router.push(`/admin/inventory/physical${selected ? `?productId=${selected.id}` : ""}`)}>
+                          Abrir existencias físicas
+                        </button>
+                      </div> : null}
                     </div>
                     <p className="mt-3 text-xs text-slate-500">Los productos físicos descuentan existencias; los digitales consumen activaciones de licencias.</p>
                   </div>
@@ -899,7 +899,7 @@ export default function AdminProductsPage() {
                     </div>
                     <div className="mt-4 grid gap-3 md:grid-cols-2">
                       <div className="rounded-xl border border-slate-200 bg-white p-3">
-                        <label className="label-pill">EC Final</label>
+                        <label className="label-pill">Precio al público</label>
                         <input
                           type="number"
                           min={0}
@@ -907,12 +907,13 @@ export default function AdminProductsPage() {
                           inputMode="decimal"
                           placeholder="0.00"
                           className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-ink focus:border-accent focus:outline-none"
+                          aria-label="Precio al público"
                           value={form.ecFinalPrice}
                           onChange={(event) => setForm((prev) => ({ ...prev, ecFinalPrice: event.target.value }))}
                         />
                       </div>
                       <div className="rounded-xl border border-slate-200 bg-white p-3">
-                        <label className="label-pill">EC Distribuidor</label>
+                        <label className="label-pill">Precio distribuidor (mayorista)</label>
                         <input
                           type="number"
                           min={0}
@@ -920,6 +921,7 @@ export default function AdminProductsPage() {
                           inputMode="decimal"
                           placeholder="0.00"
                           className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-ink focus:border-accent focus:outline-none"
+                          aria-label="Precio distribuidor"
                           value={form.ecDistributorPrice}
                           onChange={(event) => setForm((prev) => ({ ...prev, ecDistributorPrice: event.target.value }))}
                         />
@@ -997,8 +999,6 @@ export default function AdminProductsPage() {
                         setPriceListSelection({
                           includeEcFinalPrice: event.target.checked,
                           includeEcDistributorPrice: event.target.checked,
-                          includePeFinalPrice: false,
-                          includePeDistributorPrice: false,
                           includeStock: event.target.checked,
                         })
                       }
@@ -1008,8 +1008,8 @@ export default function AdminProductsPage() {
                 </div>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   {([
-                    ["includeEcFinalPrice", "Precio 1 - EC Final"],
-                    ["includeEcDistributorPrice", "Precio 2 - EC Distribuidor"],
+                    ["includeEcFinalPrice", "Precio al público"],
+                    ["includeEcDistributorPrice", "Precio distribuidor (mayorista)"],
                     ["includeStock", "Stock disponible"],
                   ] as Array<[keyof PriceListSelection, string]>).map(([key, label]) => (
                     <label
@@ -1082,7 +1082,7 @@ export default function AdminProductsPage() {
                   onClick={handleConfirmPriceListAction}
                   disabled={
                     priceListLoading
-                    || selectedColumnsCount === 0
+                    || !hasSelectedPrice
                     || (priceListAction === "email" && !emailReady)
                     || ((priceListAction === "generate-whatsapp" || priceListAction === "send-whatsapp") && !whatsappReady)
                   }

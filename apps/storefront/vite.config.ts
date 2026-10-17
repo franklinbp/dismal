@@ -43,7 +43,7 @@ function metadataPlugin(site: SiteMetadata) {
 
 export default defineConfig(({ mode }) => {
   const countryMode = "ecuador";
-  const outDir = mode === "peru" || mode === "ecuador" ? `dist/${countryMode}` : "dist";
+  const outDir = mode === "ecuador" ? `dist/${countryMode}` : "dist";
   return {
     plugins: [react(), metadataPlugin(site)],
     build: {

@@ -104,8 +104,6 @@ public class PriceListService {
             int columnCount = 2
                     + (resolvedSelection.includeEcFinalPrice() ? 1 : 0)
                     + (resolvedSelection.includeEcDistributorPrice() ? 1 : 0)
-                    + (resolvedSelection.includePeFinalPrice() ? 1 : 0)
-                    + (resolvedSelection.includePeDistributorPrice() ? 1 : 0)
                     + (resolvedSelection.includeStock() ? 1 : 0);
             PdfPTable table = new PdfPTable(columnCount);
             table.setWidthPercentage(100);
@@ -114,16 +112,10 @@ public class PriceListService {
             addHeaderCell(table, "Producto", headerFont);
             addHeaderCell(table, "Plataforma", headerFont);
             if (resolvedSelection.includeEcFinalPrice()) {
-                addHeaderCell(table, "EC Final", headerFont);
+                addHeaderCell(table, "Público (USD)", headerFont);
             }
             if (resolvedSelection.includeEcDistributorPrice()) {
-                addHeaderCell(table, "EC Dist.", headerFont);
-            }
-            if (resolvedSelection.includePeFinalPrice()) {
-                addHeaderCell(table, "PE Final", headerFont);
-            }
-            if (resolvedSelection.includePeDistributorPrice()) {
-                addHeaderCell(table, "PE Dist.", headerFont);
+                addHeaderCell(table, "Distribuidor (USD)", headerFont);
             }
             if (resolvedSelection.includeStock()) {
                 addHeaderCell(table, "Stock", headerFont);
@@ -137,12 +129,6 @@ public class PriceListService {
                 }
                 if (resolvedSelection.includeEcDistributorPrice()) {
                     table.addCell(createTextCell(formatPrice(item.ecDistributorPrice()), cellFont, Element.ALIGN_RIGHT));
-                }
-                if (resolvedSelection.includePeFinalPrice()) {
-                    table.addCell(createTextCell(formatPrice(item.peFinalPrice()), cellFont, Element.ALIGN_RIGHT));
-                }
-                if (resolvedSelection.includePeDistributorPrice()) {
-                    table.addCell(createTextCell(formatPrice(item.peDistributorPrice()), cellFont, Element.ALIGN_RIGHT));
                 }
                 if (resolvedSelection.includeStock()) {
                     table.addCell(createTextCell(String.valueOf(item.availableStock()), cellFont, Element.ALIGN_RIGHT));
@@ -172,16 +158,10 @@ public class PriceListService {
             header.createCell(column++).setCellValue("Producto");
             header.createCell(column++).setCellValue("Plataforma");
             if (resolvedSelection.includeEcFinalPrice()) {
-                header.createCell(column++).setCellValue("EC Final");
+                header.createCell(column++).setCellValue("Público (USD)");
             }
             if (resolvedSelection.includeEcDistributorPrice()) {
-                header.createCell(column++).setCellValue("EC Distribuidor");
-            }
-            if (resolvedSelection.includePeFinalPrice()) {
-                header.createCell(column++).setCellValue("PE Final");
-            }
-            if (resolvedSelection.includePeDistributorPrice()) {
-                header.createCell(column++).setCellValue("PE Distribuidor");
+                header.createCell(column++).setCellValue("Distribuidor (USD)");
             }
             if (resolvedSelection.includeStock()) {
                 header.createCell(column).setCellValue("Stock");
@@ -209,12 +189,6 @@ public class PriceListService {
                 if (resolvedSelection.includeEcDistributorPrice()) {
                     row.createCell(rowColumn++).setCellValue(formatPrice(item.ecDistributorPrice()));
                 }
-                if (resolvedSelection.includePeFinalPrice()) {
-                    row.createCell(rowColumn++).setCellValue(formatPrice(item.peFinalPrice()));
-                }
-                if (resolvedSelection.includePeDistributorPrice()) {
-                    row.createCell(rowColumn++).setCellValue(formatPrice(item.peDistributorPrice()));
-                }
                 if (resolvedSelection.includeStock()) {
                     row.createCell(rowColumn).setCellValue(item.availableStock());
                 }
@@ -235,7 +209,7 @@ public class PriceListService {
         if (phone == null || phone.isBlank()) {
             return null;
         }
-        String normalized = phone.replaceAll("[^0-9]", "");
+        String normalized = com.dismal.distribuciones.modules.security.util.PhoneNormalizer.normalize(phone).substring(1);
         if (normalized.isBlank()) {
             return null;
         }
@@ -259,8 +233,6 @@ public class PriceListService {
                         resolveItemPrice(software, "EC", "FINAL"),
                         resolveItemPrice(software, "EC", "FINAL"),
                         resolveItemPrice(software, "EC", "DISTRIBUTOR"),
-                        resolveItemPrice(software, "PE", "FINAL"),
-                        resolveItemPrice(software, "PE", "DISTRIBUTOR"),
                         stockBySoftware.getOrDefault(software.getId(), 0L)
                 ))
                 .toList();
@@ -318,7 +290,7 @@ public class PriceListService {
     }
 
     private String resolveTextTitle(PriceListColumnSelection selection) {
-        if (selection.includeEcDistributorPrice() || selection.includePeDistributorPrice()) {
+        if (selection.includeEcDistributorPrice()) {
             return "Lista de Precios al por mayor:";
         }
         return "Lista de Precios:";
@@ -328,14 +300,8 @@ public class PriceListService {
         if (selection.includeEcDistributorPrice()) {
             return item.ecDistributorPrice();
         }
-        if (selection.includePeDistributorPrice()) {
-            return item.peDistributorPrice();
-        }
         if (selection.includeEcFinalPrice()) {
             return item.ecFinalPrice();
-        }
-        if (selection.includePeFinalPrice()) {
-            return item.peFinalPrice();
         }
         return item.price();
     }
@@ -389,16 +355,10 @@ public class PriceListService {
                 .append("<th align=\"left\">Producto</th>")
                 .append("<th align=\"left\">Plataforma</th>");
         if (selection.includeEcFinalPrice()) {
-            builder.append("<th align=\"right\">EC Final</th>");
+            builder.append("<th align=\"right\">Público (USD)</th>");
         }
         if (selection.includeEcDistributorPrice()) {
-            builder.append("<th align=\"right\">EC Distribuidor</th>");
-        }
-        if (selection.includePeFinalPrice()) {
-            builder.append("<th align=\"right\">PE Final</th>");
-        }
-        if (selection.includePeDistributorPrice()) {
-            builder.append("<th align=\"right\">PE Distribuidor</th>");
+            builder.append("<th align=\"right\">Distribuidor (USD)</th>");
         }
         if (selection.includeStock()) {
             builder.append("<th align=\"right\">Stock</th>");
@@ -413,12 +373,6 @@ public class PriceListService {
             }
             if (selection.includeEcDistributorPrice()) {
                 builder.append("<td align=\"right\">").append(escape(formatPrice(item.ecDistributorPrice()))).append("</td>");
-            }
-            if (selection.includePeFinalPrice()) {
-                builder.append("<td align=\"right\">").append(escape(formatPrice(item.peFinalPrice()))).append("</td>");
-            }
-            if (selection.includePeDistributorPrice()) {
-                builder.append("<td align=\"right\">").append(escape(formatPrice(item.peDistributorPrice()))).append("</td>");
             }
             if (selection.includeStock()) {
                 builder.append("<td align=\"right\">").append(item.availableStock()).append("</td>");
@@ -477,12 +431,6 @@ public class PriceListService {
             widths.add(1.2f);
         }
         if (selection.includeEcDistributorPrice()) {
-            widths.add(1.4f);
-        }
-        if (selection.includePeFinalPrice()) {
-            widths.add(1.2f);
-        }
-        if (selection.includePeDistributorPrice()) {
             widths.add(1.4f);
         }
         if (selection.includeStock()) {

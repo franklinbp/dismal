@@ -34,7 +34,13 @@ public class PhysicalInventoryService {
     }
 
     public void dispatch(StorefrontOrder order) {
-        order.getItems().forEach(item -> adjustReservation(item.getSoftware().getId(), item.getQuantity(), true));
+        order.getItems().stream().filter(item -> !Boolean.TRUE.equals(item.getSoftware().getSerialTracked()))
+                .forEach(item -> adjustReservation(item.getSoftware().getId(), item.getQuantity(), true));
+    }
+
+    public void releaseConfirmedSerialReservations(StorefrontOrder order) {
+        order.getItems().stream().filter(item -> Boolean.TRUE.equals(item.getSoftware().getSerialTracked()))
+                .forEach(item -> adjustReservation(item.getSoftware().getId(), item.getQuantity(), false));
     }
 
     private void adjustReservation(java.util.UUID productId, int quantity, boolean deductStock) {

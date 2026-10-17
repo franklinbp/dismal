@@ -276,7 +276,10 @@ public class PaymentAccountService {
         if (currency == null || currency.isBlank()) {
             return "USD";
         }
-        return currency.trim().toUpperCase();
+        if (!"USD".equalsIgnoreCase(currency.trim())) {
+            throw new com.dismal.distribuciones.exception.BadRequestException("Las cuentas de Ecuador deben usar USD.");
+        }
+        return "USD";
     }
 
     private String cleanCountry(String country) {
@@ -284,9 +287,7 @@ public class PaymentAccountService {
             return null;
         }
         String normalized = country.trim().toUpperCase(Locale.ROOT);
-        if (!normalized.equals("EC") && !normalized.equals("PE")) {
-            throw new IllegalArgumentException("Country must be EC or PE");
-        }
+        StorefrontCountry.from(normalized);
         return normalized;
     }
 

@@ -25,12 +25,12 @@ public final class PhoneNormalizer {
         }
         try {
             Phonenumber.PhoneNumber number = PHONE_UTIL.parse(trimmed, DEFAULT_REGION);
-            if (!PHONE_UTIL.isValidNumber(number)) {
-                throw new BadRequestException("Telefono invalido.");
+            if (number.getCountryCode() != 593 || !PHONE_UTIL.isValidNumberForRegion(number, DEFAULT_REGION)) {
+                throw new BadRequestException("Ingresa un telefono valido de Ecuador (+593).");
             }
             return PHONE_UTIL.format(number, PhoneNumberUtil.PhoneNumberFormat.E164);
         } catch (NumberParseException ex) {
-            throw new BadRequestException("Telefono invalido.");
+            throw new BadRequestException("Ingresa un telefono valido de Ecuador (+593).");
         }
     }
 }

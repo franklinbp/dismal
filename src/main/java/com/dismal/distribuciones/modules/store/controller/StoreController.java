@@ -47,6 +47,7 @@ public class StoreController {
             String barcode,
             String brand,
             Boolean physicalProduct,
+            Boolean serialTracked,
             Integer stockQuantity,
             Integer reservedQuantity,
             BigDecimal ecFinalPrice,
@@ -64,6 +65,7 @@ public class StoreController {
                     software.getBarcode(),
                     software.getBrand(),
                     Boolean.TRUE.equals(software.getPhysicalProduct()),
+                    Boolean.TRUE.equals(software.getSerialTracked()),
                     software.getStockQuantity(),
                     software.getReservedQuantity(),
                     pricing.ecFinalPrice(),
@@ -82,6 +84,7 @@ public class StoreController {
             String barcode,
             String brand,
             Boolean physicalProduct,
+            Boolean serialTracked,
             Integer stockQuantity,
             BigDecimal ecFinalPrice,
             BigDecimal ecDistributorPrice
@@ -97,7 +100,8 @@ public class StoreController {
                     .barcode(barcode)
                     .brand(brand)
                     .physicalProduct(Boolean.TRUE.equals(physicalProduct))
-                    .stockQuantity(stockQuantity != null ? Math.max(0, stockQuantity) : 0)
+                    .serialTracked(Boolean.TRUE.equals(physicalProduct) && Boolean.TRUE.equals(serialTracked))
+                    .stockQuantity(Boolean.TRUE.equals(serialTracked) ? 0 : stockQuantity != null ? Math.max(0, stockQuantity) : 0)
                     .build();
         }
     }

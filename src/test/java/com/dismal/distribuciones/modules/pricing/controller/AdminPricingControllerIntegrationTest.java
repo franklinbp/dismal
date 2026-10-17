@@ -55,12 +55,31 @@ class AdminPricingControllerIntegrationTest {
                                 new UpdateProductPriceRequest(PriceListType.EC_DISTRIBUTOR, new BigDecimal("55.00"))
                         )))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.peFinalPrice").doesNotExist())
+                .andExpect(jsonPath("$.peDistributorPrice").doesNotExist())
                 .andExpect(jsonPath("$.ecFinalPrice").value(80.0))
                 .andExpect(jsonPath("$.ecDistributorPrice").value(55.0));
 
         mockMvc.perform(get("/api/v1/pricing/products/" + software.getId()))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.peFinalPrice").doesNotExist())
+                .andExpect(jsonPath("$.peDistributorPrice").doesNotExist())
                 .andExpect(jsonPath("$.ecFinalPrice").value(80.0))
                 .andExpect(jsonPath("$.ecDistributorPrice").value(55.0));
     }
+    @Test
+    @WithMockUser(authorities = "ADMIN")
+    void rejectsRetiredPriceLists() throws Exception {
+        Software software = softwareRepository.save(Software.builder()
+                .name("Producto Ecuador")
+                .price(new BigDecimal("10.00"))
+                .build());
+        mockMvc.perform(patch("/api/v1/pricing/products/" + software.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new UpdateProductPriceRequest(PriceListType.PE_FINAL, new BigDecimal("5.00"))
+                        )))
+                .andExpect(status().isBadRequest());
+    }
+
 }

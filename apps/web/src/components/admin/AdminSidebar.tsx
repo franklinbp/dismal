@@ -53,7 +53,7 @@ const navSections: NavSection[] = [
     label: "Catalogo",
     items: [
       { label: "Productos", href: "/admin/inventory/products", icon: ProductIcon },
-      { label: "Existencias físicas", href: "/admin/inventory/products", icon: LicenseIcon },
+      { label: "Existencias físicas", href: "/admin/inventory/physical", icon: LicenseIcon },
     ],
   },
   {

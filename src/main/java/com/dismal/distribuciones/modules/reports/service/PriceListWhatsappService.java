@@ -30,6 +30,7 @@ public class PriceListWhatsappService {
             throw new BadRequestException("DismalCRM WhatsApp integration is disabled.");
         }
 
+        phone = com.dismal.distribuciones.modules.security.util.PhoneNormalizer.normalize(phone);
         try {
             gateway.sendWhatsAppMessage(new DismalCrmGateway.SendWhatsAppMessageRequest(
                     phone,

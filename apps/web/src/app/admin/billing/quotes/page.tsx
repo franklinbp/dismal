@@ -33,8 +33,6 @@ type Software = {
   price: number;
   ecFinalPrice?: number | null;
   ecDistributorPrice?: number | null;
-  peFinalPrice?: number | null;
-  peDistributorPrice?: number | null;
 };
 
 type QuoteItem = {
@@ -73,27 +71,13 @@ const defaultPage: PageResponse<unknown> = { content: [], totalElements: 0, tota
 
 function resolveSegmentUnitPrice(
   product: Software | undefined,
-  marketCode: "EC" | "PE",
+  marketCode: "EC",
   customerType: "FINAL" | "DISTRIBUTOR"
 ) {
   if (!product) return 0;
-  if (marketCode === "EC" && customerType === "FINAL") {
-    return Number(product.ecFinalPrice ?? product.price ?? 0);
-  }
-  if (marketCode === "EC" && customerType === "DISTRIBUTOR") {
-    return Number(product.ecDistributorPrice ?? product.ecFinalPrice ?? product.price ?? 0);
-  }
-  if (marketCode === "PE" && customerType === "FINAL") {
-    return Number(product.peFinalPrice ?? product.ecFinalPrice ?? product.price ?? 0);
-  }
-  return Number(
-    product.peDistributorPrice
-    ?? product.peFinalPrice
-    ?? product.ecDistributorPrice
-    ?? product.ecFinalPrice
-    ?? product.price
-    ?? 0
-  );
+  return Number(customerType === "DISTRIBUTOR"
+    ? product.ecDistributorPrice ?? product.ecFinalPrice ?? product.price ?? 0
+    : product.ecFinalPrice ?? product.price ?? 0);
 }
 
 export default function AdminQuotesPage() {
@@ -114,7 +98,7 @@ export default function AdminQuotesPage() {
 
   const [newQuote, setNewQuote] = useState({
     clientId: "",
-    marketCode: "EC" as "EC" | "PE",
+    marketCode: "EC" as "EC",
     notes: "",
     items: [{ softwareId: "", quantity: 1, unitPrice: 0 }] as CreateItem[],
   });
@@ -182,7 +166,7 @@ export default function AdminQuotesPage() {
   const applySegmentPricesToItems = useCallback(
     (
       items: CreateItem[],
-      marketCode: "EC" | "PE",
+      marketCode: "EC",
       customerType: "FINAL" | "DISTRIBUTOR"
     ) =>
       items.map((item) => {
@@ -468,7 +452,7 @@ export default function AdminQuotesPage() {
                     className="mt-2 w-full rounded-lg border border-white/10 bg-slate-900/70 px-3 py-2 text-sm"
                     value={newQuote.marketCode}
                     onChange={(event) => {
-                      const nextMarketCode = event.target.value as "EC" | "PE";
+                      const nextMarketCode = event.target.value as "EC";
                       setNewQuote((prev) => ({
                         ...prev,
                         marketCode: nextMarketCode,

@@ -55,18 +55,12 @@ public class PricingService {
                 .orElse(software.getPrice());
         BigDecimal ecDistributorPrice = priceListItemRepository.findPriceByTypeAndSoftwareId(PriceListType.EC_DISTRIBUTOR, softwareId)
                 .orElse(ecFinalPrice);
-        BigDecimal peFinalPrice = priceListItemRepository.findPriceByTypeAndSoftwareId(PriceListType.PE_FINAL, softwareId)
-                .orElse(ecFinalPrice);
-        BigDecimal peDistributorPrice = priceListItemRepository.findPriceByTypeAndSoftwareId(PriceListType.PE_DISTRIBUTOR, softwareId)
-                .orElse(peFinalPrice);
 
         return new ProductPricingResponse(
                 software.getId(),
                 software.getName(),
                 ecFinalPrice,
-                ecDistributorPrice,
-                peFinalPrice,
-                peDistributorPrice
+                ecDistributorPrice
         );
     }
 
@@ -86,6 +80,7 @@ public class PricingService {
 
     @Transactional
     public void upsertPrice(java.util.UUID softwareId, PriceListType type, BigDecimal price) {
+        com.dismal.distribuciones.modules.storefront.domain.StorefrontCountry.from(type.countryCode());
         Software software = softwareRepository.findById(softwareId)
                 .orElseThrow(() -> new ResourceNotFoundException("Software not found with ID: " + softwareId));
         PriceList priceList = ensurePriceList(type);

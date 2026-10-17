@@ -201,6 +201,7 @@ public class CustomerMarketService {
         if (market == null || !market.isActive()) {
             throw new BadRequestException("La cuenta comercial para este pais esta deshabilitada.");
         }
+        StorefrontCountry.from(market.getCountry().name());
         return market;
     }
 

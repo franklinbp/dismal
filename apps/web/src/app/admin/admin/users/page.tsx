@@ -31,8 +31,8 @@ type AdminUser = {
   phone: string | null;
   role: string;
   customerType?: "FINAL" | "DISTRIBUTOR" | null;
-  country?: "EC" | "PE" | null;
-  currency?: "USD" | "PEN" | null;
+  country?: "EC" | null;
+  currency?: "USD" | null;
   primaryMarket?: boolean;
   enabled: boolean;
   emailVerified: boolean;
@@ -60,7 +60,7 @@ export default function AdminUsersPage() {
   const router = useRouter();
   const { user, allowed } = useAdminGuard("ADMIN_ONLY");
   const [activeTab, setActiveTab] = useState<TabType>("internal");
-  const [selectedCountry, setSelectedCountry] = useState<"EC" | "PE">("EC");
+  const [selectedCountry, setSelectedCountry] = useState<"EC">("EC");
   const [users, setUsers] = useState<PageResponse<AdminUser>>(defaultPage);
   const [selected, setSelected] = useState<AdminUser | null>(null);
   const [mode, setMode] = useState<"create" | "edit">("edit");
@@ -510,7 +510,7 @@ export default function AdminUsersPage() {
     setFieldErrors({});
   };
 
-  const changeCountry = (country: "EC" | "PE") => {
+  const changeCountry = (country: "EC") => {
     setSelectedCountry(country);
     setPage(0);
     setSelected(null);

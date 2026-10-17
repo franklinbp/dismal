@@ -5,7 +5,7 @@ export type AccountOrder = {
     orderId: string;
     orderNumber: string;
     status: string;
-    country: "EC" | "PE";
+    country: "EC";
     currency: string;
     customerType: "FINAL" | "DISTRIBUTOR";
     checkoutMethod: "BANK_TRANSFER" | "CUSTOMER_CREDIT";
@@ -52,7 +52,7 @@ export type AccountOrderPage = {
 
 export async function fetchAccountOrders(
   token: string,
-  country: "EC" | "PE",
+  country: "EC",
   page = 0,
   size = 20
 ): Promise<AccountOrderPage> {

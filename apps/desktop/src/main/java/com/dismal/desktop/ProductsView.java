@@ -45,8 +45,6 @@ public class ProductsView {
     private final TextArea descriptionField;
     private final TextField ecFinalPriceField;
     private final TextField ecDistributorPriceField;
-    private final TextField peFinalPriceField;
-    private final TextField peDistributorPriceField;
     private final TextField platformField;
     private final TextField imageUrlField;
     private final Button saveButton;
@@ -105,7 +103,7 @@ public class ProductsView {
         priceListWhatsappField = new TextField();
         priceListWhatsappField.setPromptText("593999999999");
 
-        priceListCountryBox = new ComboBox<>(FXCollections.observableArrayList("EC", "PE"));
+        priceListCountryBox = new ComboBox<>(FXCollections.observableArrayList("EC"));
         priceListCountryBox.setValue("EC");
         priceListCustomerTypeBox = new ComboBox<>(FXCollections.observableArrayList("FINAL", "DISTRIBUTOR"));
         priceListCustomerTypeBox.setValue("FINAL");
@@ -172,8 +170,8 @@ public class ProductsView {
         table.getColumns().addAll(
                 column("Nombre", "name"),
                 column("Plataforma", "platform"),
-                column("EC Final", "ecFinalPrice"),
-                column("PE Final", "peFinalPrice")
+                column("Precio al público", "ecFinalPrice"),
+                column("Precio distribuidor (mayorista)", "ecDistributorPrice")
         );
         table.getSelectionModel().selectedItemProperty().addListener((obs, prev, next) -> {
             if (next != null) {
@@ -198,8 +196,6 @@ public class ProductsView {
         descriptionField.setWrapText(true);
         ecFinalPriceField = new TextField();
         ecDistributorPriceField = new TextField();
-        peFinalPriceField = new TextField();
-        peDistributorPriceField = new TextField();
         platformField = new TextField();
         imageUrlField = new TextField();
 
@@ -208,10 +204,8 @@ public class ProductsView {
         form.setVgap(10);
         form.addRow(0, new Label("Nombre *"), nameField);
         form.addRow(1, new Label("Plataforma"), platformField);
-        form.addRow(2, new Label("EC Final *"), ecFinalPriceField);
-        form.addRow(3, new Label("EC Distribuidor *"), ecDistributorPriceField);
-        form.addRow(4, new Label("PE Final *"), peFinalPriceField);
-        form.addRow(5, new Label("PE Distribuidor *"), peDistributorPriceField);
+        form.addRow(2, new Label("Precio al público *"), ecFinalPriceField);
+        form.addRow(3, new Label("Precio distribuidor (mayorista) *"), ecDistributorPriceField);
         form.addRow(6, new Label("Imagen URL"), imageUrlField);
         form.add(new Label("Descripcion"), 0, 7);
         form.add(descriptionField, 0, 8, 2, 1);
@@ -291,8 +285,6 @@ public class ProductsView {
         descriptionField.clear();
         ecFinalPriceField.clear();
         ecDistributorPriceField.clear();
-        peFinalPriceField.clear();
-        peDistributorPriceField.clear();
         platformField.clear();
         imageUrlField.clear();
     }
@@ -304,8 +296,6 @@ public class ProductsView {
         descriptionField.setText(product.getDescription() == null ? "" : product.getDescription());
         ecFinalPriceField.setText(String.valueOf(product.getEcFinalPrice()));
         ecDistributorPriceField.setText(String.valueOf(product.getEcDistributorPrice()));
-        peFinalPriceField.setText(String.valueOf(product.getPeFinalPrice()));
-        peDistributorPriceField.setText(String.valueOf(product.getPeDistributorPrice()));
         platformField.setText(product.getPlatform() == null ? "" : product.getPlatform());
         imageUrlField.setText(product.getImageUrl() == null ? "" : product.getImageUrl());
         statusLabel.setText("");
@@ -340,11 +330,9 @@ public class ProductsView {
             return;
         }
 
-        Double ecFinalPrice = parseRequiredPrice(ecFinalPriceField, "EC Final");
-        Double ecDistributorPrice = parseRequiredPrice(ecDistributorPriceField, "EC Distribuidor");
-        Double peFinalPrice = parseRequiredPrice(peFinalPriceField, "PE Final");
-        Double peDistributorPrice = parseRequiredPrice(peDistributorPriceField, "PE Distribuidor");
-        if (ecFinalPrice == null || ecDistributorPrice == null || peFinalPrice == null || peDistributorPrice == null) {
+        Double ecFinalPrice = parseRequiredPrice(ecFinalPriceField, "Precio al público");
+        Double ecDistributorPrice = parseRequiredPrice(ecDistributorPriceField, "Precio distribuidor (mayorista)");
+        if (ecFinalPrice == null || ecDistributorPrice == null) {
             return;
         }
 
@@ -357,8 +345,8 @@ public class ProductsView {
                 imageUrlField.getText().trim().isEmpty() ? null : imageUrlField.getText().trim(),
                 ecFinalPrice,
                 ecDistributorPrice,
-                peFinalPrice,
-                peDistributorPrice
+                null,
+                null
         );
         setLoading(true);
         statusLabel.setText("Guardando...");

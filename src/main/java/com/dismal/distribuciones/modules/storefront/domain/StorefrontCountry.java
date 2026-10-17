@@ -4,6 +4,7 @@ import com.dismal.distribuciones.exception.BadRequestException;
 
 public enum StorefrontCountry {
     EC("USD"),
+    // Retained only to deserialize historical database records. New operations require EC.
     PE("PEN");
 
     private final String currency;

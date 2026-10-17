@@ -69,6 +69,10 @@ public class Software {
     @Builder.Default
     private Boolean physicalProduct = false;
 
+    @Column(nullable = false)
+    @Builder.Default
+    private Boolean serialTracked = false;
+
     @OneToMany(mappedBy = "software", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @JsonIgnore
     private List<License> licenses;

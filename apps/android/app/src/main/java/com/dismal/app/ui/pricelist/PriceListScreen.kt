@@ -58,8 +58,8 @@ fun PriceListScreen(viewModel: PriceListViewModel) {
     var includeXlsx by remember { mutableStateOf(false) }
     var includeEcFinal by remember { mutableStateOf(true) }
     var includeEcDistributor by remember { mutableStateOf(true) }
-    var includePeFinal by remember { mutableStateOf(true) }
-    var includePeDistributor by remember { mutableStateOf(true) }
+    val includePeFinal = false
+    val includePeDistributor = false
     var includeStock by remember { mutableStateOf(true) }
 
     val emailEnabled = email.trim().isNotBlank() && subject.trim().isNotBlank()
@@ -165,10 +165,8 @@ fun PriceListScreen(viewModel: PriceListViewModel) {
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Columnas", style = MaterialTheme.typography.titleMedium)
-                    SelectionRow("EC Final", includeEcFinal) { includeEcFinal = it }
-                    SelectionRow("EC Distribuidor", includeEcDistributor) { includeEcDistributor = it }
-                    SelectionRow("PE Final", includePeFinal) { includePeFinal = it }
-                    SelectionRow("PE Distribuidor", includePeDistributor) { includePeDistributor = it }
+                    SelectionRow("Público (USD)", includeEcFinal) { includeEcFinal = it }
+                    SelectionRow("Distribuidor (USD)", includeEcDistributor) { includeEcDistributor = it }
                     SelectionRow("Stock", includeStock) { includeStock = it }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
@@ -349,10 +347,8 @@ private fun buildPricePreview(
     includePeDistributor: Boolean,
 ): String {
     val prices = buildList {
-        if (includeEcFinal) add("EC Final ${formatPrice(product.ecFinalPrice ?: product.price)}")
-        if (includeEcDistributor) add("EC Dist ${formatPrice(product.ecDistributorPrice ?: product.ecFinalPrice ?: product.price)}")
-        if (includePeFinal) add("PE Final ${formatPrice(product.peFinalPrice ?: product.ecFinalPrice ?: product.price)}")
-        if (includePeDistributor) add("PE Dist ${formatPrice(product.peDistributorPrice ?: product.peFinalPrice ?: product.ecFinalPrice ?: product.price)}")
+        if (includeEcFinal) add("Público (USD) ${formatPrice(product.ecFinalPrice ?: product.price)}")
+        if (includeEcDistributor) add("Distribuidor (USD) ${formatPrice(product.ecDistributorPrice ?: product.ecFinalPrice ?: product.price)}")
     }
     return prices.joinToString(" · ")
 }

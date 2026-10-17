@@ -16,7 +16,7 @@ type WholesaleApplication = {
   userId: string;
   customerEmail: string;
   customerName: string;
-  country: "EC" | "PE";
+  country: "EC";
   businessName: string;
   taxId: string;
   phone: string;
