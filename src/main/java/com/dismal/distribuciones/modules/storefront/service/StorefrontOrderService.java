@@ -3,6 +3,9 @@ package com.dismal.distribuciones.modules.storefront.service;
 import com.dismal.distribuciones.exception.BadRequestException;
 import com.dismal.distribuciones.exception.ResourceNotFoundException;
 import com.dismal.distribuciones.modules.pricing.service.PricingService;
+import com.dismal.distribuciones.modules.sales.domain.SaleFulfillment;
+import com.dismal.distribuciones.modules.sales.repository.SaleFulfillmentRepository;
+import com.dismal.distribuciones.modules.store.domain.License;
 import com.dismal.distribuciones.modules.security.domain.CustomerType;
 import com.dismal.distribuciones.modules.security.domain.Role;
 import com.dismal.distribuciones.modules.security.domain.User;
@@ -14,6 +17,7 @@ import com.dismal.distribuciones.modules.security.account.service.AccountIdentit
 import com.dismal.distribuciones.modules.store.domain.Software;
 import com.dismal.distribuciones.modules.store.repository.SoftwareRepository;
 import com.dismal.distribuciones.modules.store.service.PhysicalInventoryService;
+import com.dismal.distribuciones.modules.storefront.domain.DeliveryMethod;
 import com.dismal.distribuciones.modules.storefront.domain.StorefrontCountry;
 import com.dismal.distribuciones.modules.storefront.domain.StorefrontCheckoutMethod;
 import com.dismal.distribuciones.modules.storefront.domain.StorefrontOrder;
@@ -36,7 +40,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -58,6 +61,7 @@ public class StorefrontOrderService {
     private final CustomerMarketService customerMarketService;
     private final StorefrontFulfillmentService storefrontFulfillmentService;
     private final PhysicalInventoryService physicalInventoryService;
+    private final SaleFulfillmentRepository saleFulfillmentRepository;
 
     @Transactional
     public StorefrontOrderResponse createPendingOrder(StorefrontOrderRequest request) {
@@ -71,6 +75,22 @@ public class StorefrontOrderService {
         }
 
         StorefrontCountry country = StorefrontCountry.from(request.country());
+        StorefrontCountry.from(request.shipping().country());
+        if (request.currency() != null && !"USD".equalsIgnoreCase(request.currency().trim())) {
+            throw new BadRequestException("La moneda de compra debe ser USD.");
+        }
+        String email = normalizeEmail(request.customer().email());
+        if (authenticatedEmail != null && !email.equals(normalizeEmail(authenticatedEmail))) {
+            throw new BadRequestException("El email de la orden debe coincidir con la cuenta autenticada.");
+        }
+        if (request.checkoutKey() != null) {
+            StorefrontOrder previous = storefrontOrderRepository.findByEmailAndCheckoutKey(email, request.checkoutKey())
+                    .orElse(null);
+            if (previous != null) {
+                return toResponse(previous);
+            }
+        }
+        DeliveryMethod deliveryMethod = request.deliveryMethod() == null ? DeliveryMethod.SHIPPING : request.deliveryMethod();
         CustomerType requestedCustomerType = parseCustomerType(request.customerType());
         User customer = resolveCustomer(request.customer(), country, authenticatedEmail);
         CustomerMarket customerMarket = customerMarketService.requireActive(
@@ -98,6 +118,8 @@ public class StorefrontOrderService {
                 .customerType(effectiveCustomerType)
                 .status(StorefrontOrderStatus.PENDING_PAYMENT)
                 .checkoutMethod(checkoutMethod)
+                .deliveryMethod(deliveryMethod)
+                .checkoutKey(request.checkoutKey())
                 .customer(customer)
                 .customerMarket(customerMarket)
                 .email(normalizeEmail(request.customer().email()))
@@ -146,7 +168,7 @@ public class StorefrontOrderService {
             order.getItems().add(item);
         }
 
-        if (hasPhysicalProducts && (isBlank(request.shipping().addressLine1())
+        if (deliveryMethod == DeliveryMethod.SHIPPING && hasPhysicalProducts && (isBlank(request.shipping().addressLine1())
                 || isBlank(request.shipping().city()) || isBlank(request.shipping().region()))) {
             throw new BadRequestException("La direccion, ciudad y provincia son obligatorias para productos fisicos.");
         }
@@ -182,6 +204,9 @@ public class StorefrontOrderService {
     @Transactional
     public StorefrontOrderResponse markReadyForDispatch(String orderNumber) {
         StorefrontOrder order = requireOrderForUpdate(orderNumber);
+        if (order.getStatus() == StorefrontOrderStatus.READY_FOR_DISPATCH) {
+            return toResponse(order);
+        }
         if (order.getStatus() != StorefrontOrderStatus.PREPARING) {
             throw new BadRequestException("Solo un pedido en preparacion puede quedar listo para despacho.");
         }
@@ -190,28 +215,105 @@ public class StorefrontOrderService {
     }
 
     @Transactional
-    public StorefrontOrderResponse markShipped(String orderNumber, String carrier, String trackingNumber) {
+    public StorefrontOrderResponse markShipped(String orderNumber, String carrier, String trackingNumber, List<String> unitIdentifiers) {
         StorefrontOrder order = requireOrderForUpdate(orderNumber);
+        if (order.getDeliveryMethod() != DeliveryMethod.SHIPPING) {
+            throw new BadRequestException("Este pedido se retira en el local.");
+        }
+        if (order.getStatus() == StorefrontOrderStatus.SHIPPED
+                && java.util.Objects.equals(order.getShippingCarrier(), clean(carrier))
+                && java.util.Objects.equals(order.getTrackingNumber(), clean(trackingNumber))) {
+            return toResponse(order);
+        }
         if (order.getStatus() != StorefrontOrderStatus.READY_FOR_DISPATCH) {
             throw new BadRequestException("El pedido debe estar listo antes de despacharlo.");
         }
+        verifyHandoffUnits(order, unitIdentifiers);
         order.setShippingCarrier(clean(carrier));
         order.setTrackingNumber(clean(trackingNumber));
         order.setShippedAt(LocalDateTime.now());
         order.setStatus(StorefrontOrderStatus.SHIPPED);
-        physicalInventoryService.dispatch(order);
+        if (!order.isInventoryConsumed()) {
+            physicalInventoryService.dispatch(order);
+        }
         return toResponse(storefrontOrderRepository.save(order));
     }
 
     @Transactional
     public StorefrontOrderResponse markDelivered(String orderNumber) {
         StorefrontOrder order = requireOrderForUpdate(orderNumber);
+        if (order.getDeliveryMethod() == DeliveryMethod.SHIPPING && order.getStatus() == StorefrontOrderStatus.DELIVERED) {
+            return toResponse(order);
+        }
         if (order.getStatus() != StorefrontOrderStatus.SHIPPED) {
             throw new BadRequestException("Solo un pedido despachado puede marcarse como entregado.");
         }
         order.setDeliveredAt(LocalDateTime.now());
         order.setStatus(StorefrontOrderStatus.DELIVERED);
         return toResponse(storefrontOrderRepository.save(order));
+    }
+
+    @Transactional
+    public StorefrontOrderResponse markPickedUp(String orderNumber, String operator, List<String> unitIdentifiers) {
+        StorefrontOrder order = requireOrderForUpdate(orderNumber);
+        if (order.getDeliveryMethod() != DeliveryMethod.PICKUP) {
+            throw new BadRequestException("Este pedido requiere envio.");
+        }
+        if (order.getStatus() == StorefrontOrderStatus.DELIVERED) {
+            return toResponse(order);
+        }
+        if (order.getStatus() != StorefrontOrderStatus.READY_FOR_DISPATCH) {
+            throw new BadRequestException("El pedido debe estar listo para retiro.");
+        }
+        verifyHandoffUnits(order, unitIdentifiers);
+        order.setPickedUpBy(operator);
+        order.setDeliveredAt(LocalDateTime.now());
+        order.setStatus(StorefrontOrderStatus.DELIVERED);
+        return toResponse(order);
+    }
+
+    @Transactional
+    public void expireUnpaidOrder(String orderNumber, LocalDateTime cutoff) {
+        StorefrontOrder order = requireOrderForUpdate(orderNumber);
+        LocalDateTime pendingSince = order.getPaymentReviewedAt() != null ? order.getPaymentReviewedAt() : order.getCreatedAt();
+        if (order.getStatus() == StorefrontOrderStatus.PENDING_PAYMENT
+                && !pendingSince.isAfter(cutoff)
+                && order.getSaleId() == null) {
+            physicalInventoryService.release(order);
+            order.setStatus(StorefrontOrderStatus.CANCELLED);
+        }
+    }
+
+    private int countSerialUnits(StorefrontOrder order) {
+        return order.getItems().stream()
+                .filter(item -> Boolean.TRUE.equals(item.getSoftware().getSerialTracked()))
+                .mapToInt(StorefrontOrderItem::getQuantity).sum();
+    }
+
+    private void verifyHandoffUnits(StorefrontOrder order, List<String> identifiers) {
+        int count = countSerialUnits(order);
+        List<String> submitted = identifiers == null ? List.of() : identifiers;
+        if (submitted.size() != count) {
+            throw new BadRequestException("Ingresa un IMEI o serie por cada unidad que vas a entregar.");
+        }
+        if (count == 0) {
+            return;
+        }
+
+        List<License> assigned = saleFulfillmentRepository.findBySaleIdWithLicense(order.getSaleId()).stream()
+                .map(SaleFulfillment::getLicense)
+                .filter(license -> Boolean.TRUE.equals(license.getSoftware().getSerialTracked()))
+                .toList();
+        java.util.Set<UUID> verified = new java.util.HashSet<>();
+        for (String identifier : submitted) {
+            String value = clean(identifier);
+            License unit = assigned.stream().filter(license -> value != null
+                    && (value.equalsIgnoreCase(license.getLicenseKey()) || value.equals(license.getSecondaryImei())))
+                    .findFirst().orElse(null);
+            if (unit == null || !verified.add(unit.getId())) {
+                throw new BadRequestException("Los IMEI o series deben corresponder a unidades distintas asignadas a este pedido.");
+            }
+        }
     }
 
     private StorefrontOrder requireOrderForUpdate(String orderNumber) {
@@ -248,7 +350,7 @@ public class StorefrontOrderService {
     }
 
     private Map<UUID, StorefrontOrderItemRequest> mergeItems(List<StorefrontOrderItemRequest> items) {
-        Map<UUID, StorefrontOrderItemRequest> merged = new HashMap<>();
+        Map<UUID, StorefrontOrderItemRequest> merged = new java.util.TreeMap<>();
         for (StorefrontOrderItemRequest item : items) {
             if (item == null || item.productId() == null) {
                 throw new BadRequestException("Producto requerido.");
@@ -309,7 +411,7 @@ public class StorefrontOrderService {
             throw new BadRequestException("Este correo ya tiene una cuenta. Inicia sesion para continuar.");
         }
         if (request.password() == null || request.password().isBlank()) {
-            throw new BadRequestException("Crea una contrasena para guardar tus compras y licencias.");
+            throw new BadRequestException("Crea una contrasena para guardar tus compras.");
         }
 
         User created = User.builder()
@@ -411,6 +513,8 @@ public class StorefrontOrderService {
                 order.getCheckoutMethod(),
                 order.getStatus() == StorefrontOrderStatus.PENDING_PAYMENT ||
                 order.getStatus() == StorefrontOrderStatus.PAYMENT_REVIEW,
+                countSerialUnits(order),
+                order.getDeliveryMethod(),
                 order.getCustomer().getId(),
                 order.getEmail(),
                 order.getFirstName(),

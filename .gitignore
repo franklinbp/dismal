@@ -2,6 +2,7 @@
 .DS_Store
 
 # Environment
+dismal-lan.crt
 .env
 .env.*
 !.env.example

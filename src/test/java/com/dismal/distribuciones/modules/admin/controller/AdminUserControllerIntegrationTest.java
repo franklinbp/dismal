@@ -53,7 +53,7 @@ class AdminUserControllerIntegrationTest {
                 "Ana",
                 "Admin",
                 "ana.admin@example.com",
-                "+16505551234",
+                "+593991234567",
                 Role.MANAGER,
                 CustomerType.FINAL,
                 true,

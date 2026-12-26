@@ -109,6 +109,8 @@ type Customer = {
 };
 
 type Software = {
+  physicalProduct?: boolean;
+  serialTracked?: boolean;
   id: string;
   name: string;
   price: number;
@@ -508,7 +510,7 @@ export default function AdminSalesPage() {
 
     try {
       const productData = await apiFetch<Software[]>("/api/backend/api/v1/store/products");
-      setProducts(productData);
+      setProducts(productData.filter((product) => product.physicalProduct));
     } catch (err: any) {
       setProducts([]);
       pushToast("error", err?.message || "No se pudieron cargar productos.");
@@ -908,7 +910,7 @@ export default function AdminSalesPage() {
       }
       if (!createStockOk) {
         setError("Stock insuficiente para esta venta.");
-        pushToast("error", "Stock insuficiente. Ajusta cantidad o carga licencias.");
+        pushToast("error", "Stock insuficiente. Revisa las existencias disponibles.");
         return;
       }
       const payload = {
@@ -965,7 +967,7 @@ export default function AdminSalesPage() {
       }
       if (!createStockOk) {
         setError("Stock insuficiente para esta venta.");
-        pushToast("error", "Stock insuficiente. Ajusta cantidad o carga licencias.");
+        pushToast("error", "Stock insuficiente. Revisa las existencias disponibles.");
         return;
       }
       const payload = {
@@ -1014,7 +1016,7 @@ export default function AdminSalesPage() {
     try {
       if (!confirmStockOk) {
         setError("Stock insuficiente para confirmar.");
-        pushToast("error", "Stock insuficiente. Carga licencias antes de confirmar.");
+        pushToast("error", "Stock insuficiente. Revisa las existencias antes de confirmar.");
         return;
       }
       const deliveryPrefs = saleDeliveryPrefs[selectedSale.id] ?? defaultDeliveryChannels;
@@ -1701,7 +1703,7 @@ export default function AdminSalesPage() {
                               {item.quantity} x {formatCurrency(item.unitPrice)}
                             </p>
                       <p className={`text-[10px] ${stockOk ? "text-emerald-700" : "text-red-600"}`}>
-                        Activaciones disponibles: {stock ? stock.available : 0}
+                        Unidades disponibles: {stock ? stock.available : 0}
                       </p>
                           </div>
                           <span className="text-[13px] font-semibold text-ink">
@@ -2054,7 +2056,7 @@ export default function AdminSalesPage() {
                             : "text-red-600"
                         }`}
                       >
-                        Activaciones disponibles: {item.softwareId ? stockMap[item.softwareId]?.available ?? 0 : "-"}
+                        Unidades disponibles: {item.softwareId ? stockMap[item.softwareId]?.available ?? 0 : "-"}
                       </span>
                       <button
                         onClick={() => removeItem(index)}
@@ -2063,13 +2065,13 @@ export default function AdminSalesPage() {
                         Quitar
                       </button>
                     </div>
-                    {item.softwareId && (
+                    {products.some((product) => product.id === item.softwareId && product.serialTracked) && (
                       <div className="md:col-span-4 rounded-2xl border border-smoke/60 bg-white p-3">
                         <div className="flex items-center justify-between">
                           <div>
                             <p className="text-xs uppercase tracking-[0.2em] text-slate/50">Selección manual</p>
                             <p className="text-sm text-slate">
-                              Puedes priorizar otras licencias; si faltan activaciones el sistema completa automáticamente.
+                              Selecciona las series de los equipos que entregarás. El sistema completa las unidades restantes.
                             </p>
                           </div>
                           <span className="text-xs text-slate/60">
@@ -2102,14 +2104,14 @@ export default function AdminSalesPage() {
                                   <span className="font-mono text-xs text-slate">{license.licenseKey}</span>
                                 </span>
                                 <span className="text-[11px] text-slate/60">
-                                  {availableSlots} activaciones
+                                  {availableSlots} unidad disponible
                                 </span>
                               </label>
                             );
                           })}
                           {(licenseOptionsBySoftware[item.softwareId] || []).length === 0 && (
                             <div className="px-3 py-3 text-sm text-slate/60">
-                              No hay licencias activas disponibles para este producto.
+                              No hay series disponibles para este producto.
                             </div>
                           )}
                         </div>
@@ -2121,7 +2123,7 @@ export default function AdminSalesPage() {
 
               {!createStockOk && validCreateItems.length > 0 && (
                 <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-                  Activaciones insuficientes para uno o más items. Ajusta cantidades o carga licencias.
+                  Existencias insuficientes para uno o más productos.
                 </div>
               )}
 

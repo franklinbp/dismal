@@ -27,8 +27,9 @@ export default function ProductCard({
       </button>
       <div className="product-body">
         <span className="product-kicker">{product.category} · {product.platform}</span>
-        <span className="product-kicker">{product.physicalProduct ? "Producto físico" : "Producto digital"} · {product.inStock ? `${product.availableQuantity} disponibles` : "Agotado temporalmente"}</span>
+        <span className="product-kicker">{product.inStock ? "Disponible" : "Disponibilidad bajo consulta"}</span>
         <button className="product-title" type="button" onClick={onDetails}>{product.name}</button>
+        {(product.color || product.storageCapacity) && <p>{[product.color, product.storageCapacity].filter(Boolean).join(" · ")}</p>}
         <p>{product.description}</p>
         <ul>
           {product.benefits.slice(0, 3).map((benefit) => (
@@ -46,9 +47,9 @@ export default function ProductCard({
           <button className="product-detail-button" type="button" onClick={onDetails} aria-label={`Ver detalles de ${product.name}`}>
             Ver detalles <ChevronRight size={16} aria-hidden="true" />
           </button>
-          <button className="add-button" type="button" disabled={!product.inStock} onClick={onBuyNow} aria-label={`Comprar ahora ${product.name}`}>
-            <ShoppingCart size={17} aria-hidden="true" /> {product.inStock ? "Comprar" : "Agotado"}
-          </button>
+          {product.inStock && <button className="add-button" type="button" onClick={onBuyNow} aria-label={`Comprar ahora ${product.name}`}>
+            <ShoppingCart size={17} aria-hidden="true" /> Comprar
+          </button>}
         </div>
       </div>
     </article>

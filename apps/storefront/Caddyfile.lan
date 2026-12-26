@@ -1,0 +1,31 @@
+{
+	auto_https disable_redirects
+}
+
+https://{$LAN_IP}:6002 {
+	tls internal
+	reverse_proxy web:3000
+}
+
+https://{$LAN_IP}:9002 {
+	tls internal
+	reverse_proxy backend:8080
+}
+
+https://{$LAN_IP}:8081 {
+	tls internal
+	root * /srv
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Content-Security-Policy "default-src 'self'; connect-src 'self' https://{$LAN_IP}:9002; img-src 'self' data: https:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'"
+	}
+	redir /mayoristas /distribuidores 301
+	redir /sample-page / 301
+	try_files {path} /index.html
+	file_server {
+		hide .htaccess
+	}
+}

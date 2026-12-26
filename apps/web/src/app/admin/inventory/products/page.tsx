@@ -21,6 +21,10 @@ type Product = {
   sku?: string | null;
   barcode?: string | null;
   brand?: string | null;
+  model?: string | null;
+  variant?: string | null;
+  color?: string | null;
+  storageCapacity?: string | null;
   physicalProduct?: boolean;
   serialTracked?: boolean;
   stockQuantity?: number | null;
@@ -103,7 +107,12 @@ export default function AdminProductsPage() {
     sku: "",
     barcode: "",
     brand: "",
+    model: "",
+    variant: "",
+    color: "",
+    storageCapacity: "",
     physicalProduct: true,
+    serialTracked: true,
     stockQuantity: "0",
   });
 
@@ -166,7 +175,12 @@ export default function AdminProductsPage() {
       sku: selected.sku || "",
       barcode: selected.barcode || "",
       brand: selected.brand || "",
-      physicalProduct: selected.physicalProduct === true,
+      model: selected.model || "",
+      variant: selected.variant || "",
+      color: selected.color || "",
+      storageCapacity: selected.storageCapacity || "",
+      physicalProduct: true,
+      serialTracked: selected.serialTracked === true,
       stockQuantity: String(selected.stockQuantity ?? 0),
     });
   }, [selected]);
@@ -201,9 +215,13 @@ export default function AdminProductsPage() {
         sku: form.sku.trim() || null,
         barcode: form.barcode.trim() || null,
         brand: form.brand.trim() || null,
+        model: form.model.trim(),
+        variant: form.variant.trim(),
+        color: form.color.trim(),
+        storageCapacity: form.storageCapacity.trim(),
         physicalProduct: form.physicalProduct,
-        serialTracked: form.physicalProduct,
-        stockQuantity: 0,
+        serialTracked: form.serialTracked,
+        stockQuantity: form.serialTracked ? 0 : Number(form.stockQuantity),
       };
       const created = await apiFetch<Product>("/api/backend/api/v1/store/products", {
         method: "POST",
@@ -245,9 +263,13 @@ export default function AdminProductsPage() {
         sku: form.sku.trim() || null,
         barcode: form.barcode.trim() || null,
         brand: form.brand.trim() || null,
+        model: form.model.trim(),
+        variant: form.variant.trim(),
+        color: form.color.trim(),
+        storageCapacity: form.storageCapacity.trim(),
         physicalProduct: form.physicalProduct,
-        serialTracked: form.physicalProduct,
-        stockQuantity: 0,
+        serialTracked: form.serialTracked,
+        stockQuantity: form.serialTracked ? 0 : Number(form.stockQuantity),
       };
       const updated = await apiFetch<Product>(`/api/backend/api/v1/store/products/${selected.id}`, {
         method: "PUT",
@@ -291,7 +313,12 @@ export default function AdminProductsPage() {
       sku: "",
       barcode: "",
       brand: "",
+      model: "",
+      variant: "",
+      color: "",
+      storageCapacity: "",
       physicalProduct: true,
+      serialTracked: true,
       stockQuantity: "0",
     });
     window.requestAnimationFrame(() => {
@@ -867,26 +894,29 @@ export default function AdminProductsPage() {
                   </div>
                   <div className="rounded-2xl border border-slate-200 bg-white p-4">
                     <p className="text-sm font-semibold text-ink">Tipo e inventario</p>
+                    <p className="mt-1 text-xs text-slate-500">Al guardar, el producto aparece en el catálogo público aunque todavía no tenga existencias.</p>
                     <div className="mt-3 grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-                      <label className={`cursor-pointer rounded-xl border p-3 ${form.physicalProduct ? "border-accent bg-accent/5" : "border-slate-200"}`}>
-                        <input type="radio" className="mr-2" checked={form.physicalProduct} onChange={() => setForm((prev) => ({ ...prev, physicalProduct: true }))} />
-                        Producto físico
-                      </label>
-                      <label className={`cursor-pointer rounded-xl border p-3 ${!form.physicalProduct ? "border-accent bg-accent/5" : "border-slate-200"}`}>
-                        <input type="radio" className="mr-2" checked={!form.physicalProduct} onChange={() => setForm((prev) => ({ ...prev, physicalProduct: false, stockQuantity: "0" }))} />
-                        Licencia o producto digital
+                      <label>
+                        <span className="label-pill">Control de existencias</span>
+                        <select className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" value={form.serialTracked ? "SERIAL" : "QUANTITY"} disabled={Boolean(selected?.serialTracked)} onChange={(event) => setForm((prev) => ({ ...prev, serialTracked: event.target.value === "SERIAL" }))}>
+                          <option value="SERIAL">Por unidad e IMEI</option>
+                          <option value="QUANTITY">Por cantidad</option>
+                        </select>
                       </label>
                       <div><label className="label-pill">SKU</label><input className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" value={form.sku} onChange={(event) => setForm((prev) => ({ ...prev, sku: event.target.value }))} /></div>
                       <div><label className="label-pill">Marca</label><input className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" value={form.brand} onChange={(event) => setForm((prev) => ({ ...prev, brand: event.target.value }))} /></div>
+                      <label><span className="label-pill">Modelo</span><input className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" maxLength={120} value={form.model} onChange={(event) => setForm((prev) => ({ ...prev, model: event.target.value }))} /></label>
+                      <label><span className="label-pill">Color</span><input className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" maxLength={80} placeholder="Negro" value={form.color} onChange={(event) => setForm((prev) => ({ ...prev, color: event.target.value }))} /></label>
+                      <label><span className="label-pill">Capacidad de almacenamiento</span><input className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" maxLength={40} placeholder="128 GB" value={form.storageCapacity} onChange={(event) => setForm((prev) => ({ ...prev, storageCapacity: event.target.value }))} /></label>
+                      <label><span className="label-pill">Variante</span><input className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" maxLength={120} value={form.variant} onChange={(event) => setForm((prev) => ({ ...prev, variant: event.target.value }))} /></label>
                       <div><label className="label-pill">Código de barras</label><input className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" value={form.barcode} onChange={(event) => setForm((prev) => ({ ...prev, barcode: event.target.value }))} /></div>
-                      {form.physicalProduct ? <div className="rounded-lg bg-cyan-50 p-3 text-sm">
+                      {form.serialTracked ? <div className="rounded-lg bg-cyan-50 p-3 text-sm">
                         <p>Las existencias se ingresan por número de serie, una serie por unidad.</p>
                         <button type="button" className="mt-2 font-semibold text-cyan-700 underline" onClick={() => router.push(`/admin/inventory/physical${selected ? `?productId=${selected.id}` : ""}`)}>
                           Abrir existencias físicas
                         </button>
-                      </div> : null}
+                      </div> : <label><span className="label-pill">Existencias</span><input className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" type="number" min="0" step="1" required value={form.stockQuantity} onChange={(event) => setForm((prev) => ({ ...prev, stockQuantity: event.target.value }))} /></label>}
                     </div>
-                    <p className="mt-3 text-xs text-slate-500">Los productos físicos descuentan existencias; los digitales consumen activaciones de licencias.</p>
                   </div>
                   <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">

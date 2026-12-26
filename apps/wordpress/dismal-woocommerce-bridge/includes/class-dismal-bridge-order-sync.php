@@ -75,7 +75,7 @@ final class Dismal_Bridge_Order_Sync
         $order->update_meta_data(self::META_SALE_ID, $response['saleId'] ?? '');
         $order->update_meta_data(self::META_SYNC_STATUS, ! empty($response['duplicated']) ? 'duplicated' : 'synced');
         $order->update_meta_data(self::META_SYNC_MESSAGE, $response['status'] ?? 'CONFIRMED');
-        $order->update_meta_data(self::META_LAST_SYNC_AT, current_time('mysql'));
+        $order->update_meta_data(self::META_LAST_SYNC_AT, current_time('Y-m-d H:i:s'));
         $this->store_delivered_licenses($order, is_array($response['licenses'] ?? null) ? $response['licenses'] : []);
 
         $customer_email = ! empty($response['customerEmail']) ? (string) $response['customerEmail'] : (string) $order->get_billing_email();
@@ -207,7 +207,7 @@ final class Dismal_Bridge_Order_Sync
     {
         $order->update_meta_data(self::META_SYNC_STATUS, 'error');
         $order->update_meta_data(self::META_SYNC_MESSAGE, $message);
-        $order->update_meta_data(self::META_LAST_SYNC_AT, current_time('mysql'));
+        $order->update_meta_data(self::META_LAST_SYNC_AT, current_time('Y-m-d H:i:s'));
         $order->save();
         $order->add_order_note('Dismal sync failed: ' . $message);
         error_log('[Dismal Bridge] Order ' . $order->get_id() . ' sync error: ' . $message);

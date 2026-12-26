@@ -1,0 +1,36 @@
+services:
+  backend:
+    environment:
+      CORS_ALLOWED_ORIGINS: https://${LAN_IP:?LAN_IP required}:8081,https://${LAN_IP}:6002
+      ACCOUNT_EC_STOREFRONT_URL: https://${LAN_IP}:8081
+      OUTBOX_DISPATCH_ENABLED: "false"
+      SMTP_ENABLED: "false"
+      WOOCOMMERCE_API_KEY: ""
+      DISMAL_CRM_ENABLED: "false"
+      N8N_WEBHOOK_URL: ""
+      N8N_SECRET: ""
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET required}
+      AES_KEY: ${AES_KEY:?AES_KEY required}
+      ADMIN_IMPORT_DEFAULT_PASSWORD: ${ADMIN_IMPORT_DEFAULT_PASSWORD:?ADMIN_IMPORT_DEFAULT_PASSWORD required}
+  gateway:
+    build:
+      context: ./apps/storefront
+      dockerfile: Dockerfile.lan
+      args:
+        VITE_DISMAL_API_URL: https://${LAN_IP}:9002
+    environment:
+      LAN_IP: ${LAN_IP}
+    ports:
+      - "${LAN_IP}:6002:6002"
+      - "${LAN_IP}:8081:8081"
+      - "${LAN_IP}:9002:9002"
+    volumes:
+      - lan_certs:/data
+    depends_on:
+      - backend
+      - web
+    restart: unless-stopped
+
+volumes:
+  lan_certs:

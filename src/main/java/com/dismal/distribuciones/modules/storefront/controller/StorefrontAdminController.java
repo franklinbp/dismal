@@ -4,6 +4,7 @@ import com.dismal.distribuciones.modules.storefront.dto.StorefrontOrderResponse;
 import com.dismal.distribuciones.modules.storefront.dto.StorefrontPaymentConfirmationRequest;
 import com.dismal.distribuciones.modules.storefront.dto.StorefrontPaymentReviewRequest;
 import com.dismal.distribuciones.modules.storefront.dto.StorefrontShipmentRequest;
+import com.dismal.distribuciones.modules.storefront.dto.StorefrontPickupRequest;
 import com.dismal.distribuciones.modules.storefront.domain.StorefrontOrderStatus;
 import com.dismal.distribuciones.modules.storefront.service.StorefrontOrderService;
 import com.dismal.distribuciones.modules.storefront.service.StorefrontPaymentService;
@@ -69,7 +70,16 @@ public class StorefrontAdminController {
             @Valid @RequestBody StorefrontShipmentRequest request
     ) {
         return ResponseEntity.ok(storefrontOrderService.markShipped(
-                orderNumber, request.carrier(), request.trackingNumber()));
+                orderNumber, request.carrier(), request.trackingNumber(), request.unitIdentifiers()));
+    }
+
+    @PostMapping("/{orderNumber}/pickup")
+    public ResponseEntity<StorefrontOrderResponse> pickup(
+            @PathVariable String orderNumber,
+            @RequestBody(required = false) StorefrontPickupRequest request,
+            Authentication authentication) {
+        return ResponseEntity.ok(storefrontOrderService.markPickedUp(orderNumber, authentication.getName(),
+                request != null ? request.unitIdentifiers() : null));
     }
 
     @PostMapping("/{orderNumber}/deliver")

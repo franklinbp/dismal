@@ -31,6 +31,7 @@ import com.dismal.distribuciones.modules.store.domain.Software;
 import com.dismal.distribuciones.modules.store.repository.LicenseRepository;
 import com.dismal.distribuciones.modules.store.repository.SoftwareRepository;
 import com.dismal.distribuciones.modules.sales.repository.InvoiceRepository;
+import com.dismal.distribuciones.modules.storefront.domain.StorefrontCountry;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -60,6 +61,9 @@ public class SalesService {
     private final UserRepository userRepository;
     private final com.dismal.distribuciones.modules.store.service.SerialStockService serialStockService;
     private final LicenseRepository licenseRepository;
+
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager inventoryEntityManager;
     private final AccountsReceivableRepository accountsReceivableRepository;
     private final SaleFulfillmentRepository saleFulfillmentRepository;
     private final PaymentRepository paymentRepository;
@@ -87,7 +91,10 @@ public class SalesService {
         if (!(client.getRole() == Role.USER || client.getRole() == Role.CUSTOMER)) {
             throw new BadRequestException("Client role must be USER or CUSTOMER");
         }
-        CustomerMarket customerMarket = customerMarketService.resolveForSale(client, request.country());
+        var country = StorefrontCountry.from(
+                request.country() != null ? request.country().name() : null);
+        CustomerMarket customerMarket = customerMarketService.resolveForSale(client, country);
+        requireEcuadorSale(country, customerMarket.getCurrency());
 
         Sale sale = Sale.builder()
                 .client(client)
@@ -128,7 +135,10 @@ public class SalesService {
         if (!(client.getRole() == Role.USER || client.getRole() == Role.CUSTOMER)) {
             throw new BadRequestException("Client role must be USER or CUSTOMER");
         }
-        CustomerMarket customerMarket = customerMarketService.resolveForSale(client, request.country());
+        var country = StorefrontCountry.from(
+                request.country() != null ? request.country().name() : null);
+        CustomerMarket customerMarket = customerMarketService.resolveForSale(client, country);
+        requireEcuadorSale(country, customerMarket.getCurrency());
 
         sale.setClient(client);
         sale.setCustomerMarket(customerMarket);
@@ -165,15 +175,17 @@ public class SalesService {
             return toSaleResponse(sale);
         }
 
+        requireEcuadorSale(sale.getCountry(), sale.getCurrency());
         AccountsReceivable ar = null;
         List<License> assigned;
         UUID deliveryOutboxId;
+        consumeBulkStock(sale);
         validateInventoryForSale(sale);
         if (sale.getSaleType() == SaleType.CREDIT) {
             validateCredit(sale);
             assignSaleNumber(sale);
             sale.setStatus(SaleStatus.CONFIRMED);
-            assigned = assignLicensesForSale(sale);
+            assigned = digitalDeliveries(assignLicensesForSale(sale));
             ar = createAccountsReceivable(sale);
             deliveryOutboxId = outboxService.enqueueLicenseDeliveredEvent(
                     sale,
@@ -185,7 +197,7 @@ public class SalesService {
         } else {
             assignSaleNumber(sale);
             sale.setStatus(SaleStatus.CONFIRMED);
-            assigned = assignLicensesForSale(sale);
+            assigned = digitalDeliveries(assignLicensesForSale(sale));
             ar = createAccountsReceivable(sale);
             deliveryOutboxId = outboxService.enqueueLicenseDeliveredEvent(
                     sale,
@@ -205,6 +217,20 @@ public class SalesService {
         return toSaleResponse(saved);
     }
 
+    private void requireEcuadorSale(
+            StorefrontCountry country, String currency) {
+        if (country != StorefrontCountry.EC
+                || !"USD".equalsIgnoreCase(currency)) {
+            throw new BadRequestException("Las ventas nuevas se procesan en Ecuador y en USD.");
+        }
+    }
+
+    private List<License> digitalDeliveries(List<License> assignments) {
+        return assignments.stream()
+                .filter(license -> !Boolean.TRUE.equals(license.getSoftware().getPhysicalProduct()))
+                .toList();
+    }
+
     private void recordEmailDelivery(UUID outboxEventId, com.dismal.distribuciones.modules.integrations.notifications.dto.NotificationSendResult result) {
         if (outboxEventId == null || result == null) {
             return;
@@ -222,8 +248,9 @@ public class SalesService {
 
     @Transactional
     public SaleResponse cancelSale(UUID saleId) {
-        Sale sale = saleRepository.findWithItemsById(saleId)
+        Sale lockedSale = saleRepository.findByIdForUpdate(saleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Sale not found with ID: " + saleId));
+        Sale sale = saleRepository.findWithItemsById(saleId).orElse(lockedSale);
         if (sale.getStatus() == SaleStatus.CANCELLED) {
             return toSaleResponse(sale);
         }
@@ -239,6 +266,7 @@ public class SalesService {
                 ar != null ? ar.getBalance() : BigDecimal.ZERO
         );
         releaseFulfillments(sale);
+        restoreBulkStock(sale);
         revertFinancialsOnCancel(sale, ar);
         Sale saved = saleRepository.save(sale);
         if (wasConfirmed) {
@@ -321,7 +349,7 @@ public class SalesService {
             UUID clientId,
             SaleStatus status,
             SaleType saleType,
-            com.dismal.distribuciones.modules.storefront.domain.StorefrontCountry country,
+            StorefrontCountry country,
             LocalDate fromDate,
             LocalDate toDate,
             int page,
@@ -411,6 +439,43 @@ public class SalesService {
         saleItem.setSelectedLicenseIdList(item.selectedLicenseIds());
         sale.getItems().add(saleItem);
         return subtotal;
+    }
+
+    private void consumeBulkStock(Sale sale) {
+        inventoryEntityManager.flush();
+        java.util.Set<UUID> refreshed = new java.util.HashSet<>();
+        for (SaleItem item : physicalItemsInLockOrder(sale)) {
+            Software product = item.getSoftware();
+            if (refreshed.add(product.getId())) {
+                inventoryEntityManager.refresh(product, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+            }
+            if (Boolean.TRUE.equals(product.getSerialTracked())) {
+                continue;
+            }
+            int available = product.getStockQuantity() - product.getReservedQuantity();
+            if (available < item.getQuantity()) {
+                throw new InsufficientStockException("Stock insuficiente para " + product.getName());
+            }
+            product.setStockQuantity(product.getStockQuantity() - item.getQuantity());
+            item.setBulkStockConsumed(true);
+        }
+    }
+
+    private void restoreBulkStock(Sale sale) {
+        for (SaleItem item : physicalItemsInLockOrder(sale)) {
+            if (item.isBulkStockConsumed()) {
+                Software product = softwareRepository.findByIdForUpdate(item.getSoftware().getId()).orElseThrow();
+                product.setStockQuantity(product.getStockQuantity() + item.getQuantity());
+                item.setBulkStockConsumed(false);
+            }
+        }
+    }
+
+    private List<SaleItem> physicalItemsInLockOrder(Sale sale) {
+        return sale.getItems().stream()
+                .filter(item -> Boolean.TRUE.equals(item.getSoftware().getPhysicalProduct()))
+                .sorted(java.util.Comparator.comparing(item -> item.getSoftware().getId()))
+                .toList();
     }
 
     private void validateInventoryForSale(Sale sale) {

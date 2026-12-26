@@ -7,5 +7,10 @@ public record CreateLicenseRequest(
         UUID softwareId,
         String licenseKey,
         BigDecimal purchasePrice,
-        Integer maxActivations
-) {}
+        Integer maxActivations,
+        String secondaryImei
+) {
+    public CreateLicenseRequest(UUID softwareId, String licenseKey, BigDecimal purchasePrice, Integer maxActivations) {
+        this(softwareId, licenseKey, purchasePrice, maxActivations, null);
+    }
+}

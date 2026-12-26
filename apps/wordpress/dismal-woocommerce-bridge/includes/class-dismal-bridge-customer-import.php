@@ -208,7 +208,7 @@ final class Dismal_Bridge_Customer_Import
         update_user_meta($user->ID, self::META_DISMAL_CREDIT_LIMIT, $credit_limit);
         update_user_meta($user->ID, self::META_DISMAL_CREDIT_USED, $credit_used);
         update_user_meta($user->ID, self::META_DISMAL_CREDIT_DAYS, $credit_days);
-        update_user_meta($user->ID, self::META_DISMAL_LAST_SYNC_AT, current_time('mysql'));
+        update_user_meta($user->ID, self::META_DISMAL_LAST_SYNC_AT, current_time('Y-m-d H:i:s'));
     }
 
     private function find_user_by_dismal_id(string $dismal_user_id): ?WP_User

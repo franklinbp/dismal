@@ -57,7 +57,7 @@ export default function LoginPage() {
             </h1>
             <p className="max-w-lg text-base leading-7 text-slate/80">
               Dismal Distribuciones importa y comercializa equipos informaticos, impresion, telefonia movil,
-              almacenamiento y licencias digitales con inventario, ventas y posventa en una sola operacion.
+              accesorios con inventario, ventas y posventa en una sola operacion.
             </p>
             <div className="grid max-w-xl grid-cols-2 gap-3">
               {[
@@ -65,7 +65,7 @@ export default function LoginPage() {
                 ["Impresion", "Impresoras, suministros y accesorios"],
                 ["Telefonia movil", "Smartphones y dispositivos"],
                 ["Almacenamiento", "Discos SSD y soluciones de respaldo"],
-                ["Licencias digitales", "Software, seguridad y productividad"],
+                ["Accesorios", "Cargadores, fundas y cables"],
                 ["Distribucion", "Venta mayorista y atencion empresarial"],
               ].map(([title, body]) => (
                 <div key={title} className="admin-stat-card p-4">
@@ -88,7 +88,7 @@ export default function LoginPage() {
           </div>
           <h1 className="font-display text-4xl leading-none text-ink">Iniciar sesion</h1>
           <p className="mt-3 text-sm leading-6 text-slate/75">
-            Ingresa con tu usuario autorizado para gestionar productos fisicos, licencias, ventas y clientes.
+            Ingresa con tu usuario autorizado para gestionar productos físicos, existencias, ventas y clientes.
           </p>
           <form onSubmit={handleSubmit} className="mt-8 space-y-4">
             <label className="block text-sm font-medium text-slate/80">

@@ -57,7 +57,8 @@ class PublicCatalogControllerIntegrationTest {
     @Test
     void anonymousUserGetsPublicPrice() throws Exception {
         Software software = softwareRepository.save(Software.builder()
-                .name("Windows Pro")
+                .name("iPhone")
+                .physicalProduct(true)
                 .price(new BigDecimal("120.00"))
                 .build());
         seedPrice(PriceListType.EC_FINAL, software, new BigDecimal("120.00"));
@@ -85,7 +86,8 @@ class PublicCatalogControllerIntegrationTest {
                 .build());
 
         Software software = softwareRepository.save(Software.builder()
-                .name("Office Pro")
+                .name("Samsung Galaxy")
+                .physicalProduct(true)
                 .price(new BigDecimal("200.00"))
                 .build());
 
@@ -104,7 +106,8 @@ class PublicCatalogControllerIntegrationTest {
     @Test
     void publicCatalogAlwaysUsesEcuadorPrices() throws Exception {
         Software software = softwareRepository.save(Software.builder()
-                .name("Antivirus Pro")
+                .name("Cargador USB-C")
+                .physicalProduct(true)
                 .price(new BigDecimal("25.00"))
                 .build());
 
@@ -112,11 +115,39 @@ class PublicCatalogControllerIntegrationTest {
         seedPrice(PriceListType.PE_FINAL, software, new BigDecimal("99.90"));
 
         mockMvc.perform(get("/api/public/products/" + software.getId()).param("country", "PE"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/public/products/" + software.getId()).param("country", "EC"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.effectivePrice").value(29.90))
                 .andExpect(jsonPath("$.finalPrice").value(29.90))
                 .andExpect(jsonPath("$.wholesalePrice").isEmpty())
                 .andExpect(jsonPath("$.priceType").value("EC_FINAL"));
+    }
+
+    @Test
+    @WithMockUser(authorities = "ADMIN")
+    void publishesPhysicalProductFromAdministration() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/store/products")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"iPhone 16","brand":"Apple","model":"iPhone 16","variant":"128 GB negro",
+                                 "color":"Negro","storageCapacity":"128 GB",
+                                 "sku":"IPH16-128-BLK","imageUrl":"https://example.com/iphone.jpg",
+                                 "physicalProduct":true,"stockQuantity":0,"ecFinalPrice":599.00}
+                                """))
+                .andExpect(status().isCreated());
+        mockMvc.perform(get("/api/public/products")
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].sku").value("IPH16-128-BLK"))
+                .andExpect(jsonPath("$[0].model").value("iPhone 16"))
+                .andExpect(jsonPath("$[0].variant").value("128 GB negro"))
+                .andExpect(jsonPath("$[0].color").value("Negro"))
+                .andExpect(jsonPath("$[0].storageCapacity").value("128 GB"))
+                .andExpect(jsonPath("$[0].availableQuantity").value(0))
+                .andExpect(jsonPath("$[0].inStock").value(false))
+                .andExpect(jsonPath("$[0].effectivePrice").value(599.0));
     }
 
     private void seedPrice(PriceListType type, Software software, BigDecimal price) {

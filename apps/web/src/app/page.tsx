@@ -40,11 +40,11 @@ export default function Home() {
             <span className="h-1.5 w-1.5 rounded-full bg-accent" />
           </div>
           <h1 className="font-display text-4xl leading-tight text-ink md:text-5xl">
-            Productos tecnologicos y licencias listos para vender.
+            Telefonía y accesorios listos para vender.
           </h1>
           <p className="text-base text-slate/70 md:text-lg">
             Dismal centraliza importacion, inventario, ventas y entregas de computadoras, impresoras,
-            telefonia movil, discos SSD y licencias digitales.
+            telefonía móvil y accesorios.
           </p>
           <div className="flex flex-wrap items-center gap-4">
             <a href="#demo" className="btn btn-primary text-xs">
@@ -93,7 +93,7 @@ export default function Home() {
       <section id="plataforma" className="relative z-10 mx-auto w-full max-w-6xl px-6 py-16">
         <div className="grid gap-8 md:grid-cols-3">
           {[
-            ["Venta fisica y digital", "Pedidos de equipos tecnologicos y entrega automatizada de licencias."],
+            ["Venta en tienda y en línea", "Pedidos con inventario compartido, envío y retiro en local."],
             ["Inventario unificado", "Unidades fisicas y activaciones sincronizadas para evitar quiebres y sobreventa."],
             ["Marketing inteligente", "Campanas con foco en margen y acciones recomendadas."],
           ].map(([title, body]) => (
@@ -118,7 +118,7 @@ export default function Home() {
           <div className="space-y-4">
             {[
               ["Rentabilidad", "Metas y margen por categoria y producto"],
-              ["Entrega", "Seguimiento de despachos y licencias activadas"],
+              ["Entrega", "Seguimiento de envíos y retiros"],
               ["Integraciones", "N8N, correo y automatizaciones"],
             ].map(([label, detail]) => (
               <div key={label} className="rounded-2xl border border-white/10 bg-white/5 p-4">
@@ -138,7 +138,7 @@ export default function Home() {
             <ul className="mt-6 space-y-4 text-sm text-slate/70">
               {[
                 "Ventas conectadas con inventario fisico y activaciones.",
-                "Alertas automaticas de licencias y stock fisico critico.",
+                "Alertas de existencias bajas.",
                 "Segmentacion de campañas por categoria y tipo de producto.",
                 "Dashboards por rol para cada equipo.",
               ].map((item) => (

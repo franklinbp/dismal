@@ -3,7 +3,7 @@ import ThemeInitializer from "@/components/ThemeInitializer";
 
 export const metadata = {
   title: "Dismal",
-  description: "Dismal Distribuciones: importadora ecuatoriana de computadoras, impresoras, telefonia movil, almacenamiento y licencias digitales.",
+  description: "Dismal Distribuciones: importadora ecuatoriana de computadoras, impresoras, telefonia movil, accesorios.",
   icons: {
     icon: [
       { url: "/favicon.ico" },

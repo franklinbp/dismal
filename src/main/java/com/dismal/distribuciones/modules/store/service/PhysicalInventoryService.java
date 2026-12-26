@@ -18,7 +18,7 @@ public class PhysicalInventoryService {
         Software product = softwareRepository.findByIdForUpdate(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Producto no encontrado: " + productId));
         if (!Boolean.TRUE.equals(product.getPhysicalProduct())) {
-            return product;
+            throw new BadRequestException("Solo se pueden comprar productos fisicos.");
         }
         int stock = product.getStockQuantity() != null ? product.getStockQuantity() : 0;
         int reserved = product.getReservedQuantity() != null ? product.getReservedQuantity() : 0;
@@ -30,17 +30,14 @@ public class PhysicalInventoryService {
     }
 
     public void release(StorefrontOrder order) {
-        order.getItems().forEach(item -> adjustReservation(item.getSoftware().getId(), item.getQuantity(), false));
+        order.getItems().stream()
+                .sorted(java.util.Comparator.comparing(item -> item.getSoftware().getId()))
+                .forEach(item -> adjustReservation(item.getSoftware().getId(), item.getQuantity(), false));
     }
 
     public void dispatch(StorefrontOrder order) {
         order.getItems().stream().filter(item -> !Boolean.TRUE.equals(item.getSoftware().getSerialTracked()))
                 .forEach(item -> adjustReservation(item.getSoftware().getId(), item.getQuantity(), true));
-    }
-
-    public void releaseConfirmedSerialReservations(StorefrontOrder order) {
-        order.getItems().stream().filter(item -> Boolean.TRUE.equals(item.getSoftware().getSerialTracked()))
-                .forEach(item -> adjustReservation(item.getSoftware().getId(), item.getQuantity(), false));
     }
 
     private void adjustReservation(java.util.UUID productId, int quantity, boolean deductStock) {

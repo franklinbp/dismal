@@ -19,6 +19,8 @@ public record StorefrontOrderResponse(
         CustomerType customerType,
         StorefrontCheckoutMethod checkoutMethod,
         boolean paymentRequired,
+        int serialUnitCount,
+        com.dismal.distribuciones.modules.storefront.domain.DeliveryMethod deliveryMethod,
         UUID customerId,
         String email,
         String firstName,

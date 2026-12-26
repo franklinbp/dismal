@@ -16,5 +16,6 @@ public record LicenseResponse(
         UUID softwareId,
         String softwareName,
         UUID ownerId,
-        String ownerEmail
+        String ownerEmail,
+        String secondaryImei
 ) {}

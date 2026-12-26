@@ -9,6 +9,10 @@ export type StorefrontProduct = {
   name: string;
   shortName: string;
   brand?: string;
+  model?: string;
+  variant?: string;
+  color?: string;
+  storageCapacity?: string;
   physicalProduct: boolean;
   availableQuantity: number;
   inStock: boolean;
@@ -24,12 +28,6 @@ export type StorefrontProduct = {
   compatibility: string[];
   requirements: string[];
   commercialTags: string[];
-  licenseType?: string;
-  activationMode?: string;
-  duration?: string;
-  devices?: string;
-  language?: string;
-  region?: string;
   delivery: string;
   support: string;
   finalPrice: number;

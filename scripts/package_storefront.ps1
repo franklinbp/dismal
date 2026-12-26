@@ -9,8 +9,7 @@ $deployRoot = Join-Path $storefrontRoot "deploy"
 New-Item -ItemType Directory -Path $deployRoot -Force | Out-Null
 
 $packages = @(
-    @{ Country = "ecuador"; File = "dismal-ecuador-frontend-v2.zip" },
-    @{ Country = "peru"; File = "dismal-peru-frontend-v2.zip" }
+    @{ Country = "ecuador"; File = "dismal-ecuador-frontend-v2.zip" }
 )
 
 foreach ($package in $packages) {

@@ -1,4 +1,7 @@
 target
+.git
+**/.env*
+apps
 .idea
 .DS_Store
 *.iml

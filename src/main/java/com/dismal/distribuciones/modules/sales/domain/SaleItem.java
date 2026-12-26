@@ -35,6 +35,9 @@ public class SaleItem {
     @Column(nullable = false)
     private Integer quantity;
 
+    @Column(name = "bulk_stock_consumed", nullable = false)
+    private boolean bulkStockConsumed;
+
     @Column(nullable = false, precision = 19, scale = 4)
     private BigDecimal unitPrice;
 

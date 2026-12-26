@@ -43,6 +43,18 @@ public class Software {
 
     private String platform;
 
+    @Column(length = 120)
+    private String model;
+
+    @Column(length = 120)
+    private String variant;
+
+    @Column(length = 80)
+    private String color;
+
+    @Column(length = 40)
+    private String storageCapacity;
+
     private String imageUrl;
 
     @Column(nullable = false)

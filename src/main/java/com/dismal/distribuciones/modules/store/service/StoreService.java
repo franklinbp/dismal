@@ -70,7 +70,7 @@ public class StoreService {
 
     @Transactional
     public Software updateSoftware(UUID id, Software softwareDetails) {
-        Software existingSoftware = softwareRepository.findById(id)
+        Software existingSoftware = softwareRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Software not found with ID: " + id));
 
         existingSoftware.setName(softwareDetails.getName());
@@ -135,7 +135,7 @@ public class StoreService {
                                    Software softwareDetails,
                                    BigDecimal ecFinalPrice,
                                    BigDecimal ecDistributorPrice) {
-        Software existingSoftware = softwareRepository.findById(id)
+        Software existingSoftware = softwareRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Software not found with ID: " + id));
 
         existingSoftware.setName(softwareDetails.getName());
@@ -177,6 +177,18 @@ public class StoreService {
         target.setSku(source.getSku());
         target.setBarcode(source.getBarcode());
         target.setBrand(source.getBrand());
+        if (source.getModel() != null) {
+            target.setModel(source.getModel().trim());
+        }
+        if (source.getColor() != null) {
+            target.setColor(source.getColor());
+        }
+        if (source.getStorageCapacity() != null) {
+            target.setStorageCapacity(source.getStorageCapacity());
+        }
+        if (source.getVariant() != null) {
+            target.setVariant(source.getVariant().trim());
+        }
         target.setPhysicalProduct(Boolean.TRUE.equals(source.getPhysicalProduct()));
         if (Boolean.TRUE.equals(target.getSerialTracked())) {
             if (!Boolean.TRUE.equals(source.getPhysicalProduct())) {
@@ -188,7 +200,11 @@ public class StoreService {
                 target.setSerialTracked(true);
             }
         } else {
-            target.setStockQuantity(source.getStockQuantity() != null ? Math.max(0, source.getStockQuantity()) : 0);
+            int stock = source.getStockQuantity() != null ? Math.max(0, source.getStockQuantity()) : 0;
+            if (target.getReservedQuantity() != null && stock < target.getReservedQuantity()) {
+                throw new ConflictException("Las existencias no pueden ser menores que las unidades reservadas.");
+            }
+            target.setStockQuantity(stock);
         }
         if (!Boolean.TRUE.equals(target.getPhysicalProduct())) {
             target.setReservedQuantity(0);

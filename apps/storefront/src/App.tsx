@@ -103,7 +103,7 @@ import {
 } from "./storefrontNavigation";
 import { updatePageMetadata, updateProductMetadata } from "./lib/seo";
 import { captureAttribution, productEventFields, trackStorefrontEvent } from "./lib/analytics";
-import { searchableProductText } from "./lib/productPresentation";
+import { slugifyProduct, searchableProductText } from "./lib/productPresentation";
 import { useDialogFocus } from "./hooks/useDialogFocus";
 import type {
   CartItem,
@@ -123,10 +123,8 @@ type StoreCategory = {
 
 const categories: StoreCategory[] = [
   { label: "Todos", description: "Catálogo completo", keywords: [], icon: Boxes },
-  { label: "Hogar", description: "Productos para cada espacio", keywords: ["hogar", "cocina", "limpieza"], icon: Store },
-  { label: "Tecnología", description: "Equipos y accesorios", keywords: ["tecnología", "electrónica", "accesorios"], icon: MonitorSmartphone },
-  { label: "Cuidado personal", description: "Bienestar y uso diario", keywords: ["cuidado", "personal", "bienestar"], icon: HeartHandshake },
-  { label: "Oficina", description: "Suministros para trabajar", keywords: ["oficina", "papelería"], icon: Building2 },
+  { label: "Telefonía", description: "Teléfonos y smartphones", keywords: ["telefonía", "iphone", "samsung", "galaxy", "celular"], icon: MonitorSmartphone },
+  { label: "Accesorios", description: "Cargadores, fundas y cables", keywords: ["accesorios", "cargador", "funda", "cable"], icon: Boxes },
   { label: "Mayoristas", description: "Presentaciones comerciales", keywords: ["mayorista", "caja", "distribuidor"], icon: Boxes },
   { label: "Promociones", description: "Combos y oportunidades", keywords: ["combo", "promoción", "oferta"], icon: Sparkles }
 ];
@@ -265,6 +263,7 @@ function App() {
     taxId: "",
     password: ""
   });
+  const [deliveryMethod, setDeliveryMethod] = useState<"SHIPPING" | "PICKUP">("SHIPPING");
   const [shippingAddress, setShippingAddress] = useState<ShippingAddress>({
     recipient: "",
     addressLine1: "",
@@ -293,6 +292,7 @@ function App() {
 
   const productDialogRef = useRef<HTMLDivElement>(null);
   const cartDialogRef = useRef<HTMLDivElement>(null);
+  const checkoutAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
   const checkoutDialogRef = useRef<HTMLDivElement>(null);
   const authDialogRef = useRef<HTMLDivElement>(null);
   const accountDialogRef = useRef<HTMLDivElement>(null);
@@ -305,7 +305,9 @@ function App() {
   const contactTelegramUrl = telegramUrl(country);
   const contactEmailUrl = `mailto:${country.contactEmail}?subject=${encodeURIComponent(`Consulta Dismal Distribuciones ${country.name}`)}`;
   const routedProduct = useMemo(
-    () => productSlug ? products.find((product) => product.slug === productSlug) || null : null,
+    () => productSlug ? products.find((product) => product.slug === productSlug)
+      ?? products.find((product) => slugifyProduct(product.name) === productSlug)
+      ?? null : null,
     [productSlug, products]
   );
 
@@ -395,23 +397,41 @@ function App() {
 
   useEffect(() => {
     let mounted = true;
+    let loading = false;
     setCatalogStatus("loading");
     setCatalogMessage("");
     setProducts([]);
-    fetchProducts(countryCode, authToken)
-      .then((items) => {
+
+    async function refreshCatalog(initial = false) {
+      if (loading) return;
+      loading = true;
+      try {
+        const items = await fetchProducts(countryCode, authToken);
         if (!mounted) return;
         setProducts(items);
+        setSelectedProduct((current) => current ? items.find((item) => item.id === current.id) ?? null : null);
         setCatalogStatus("ready");
-      })
-      .catch((error) => {
-        if (!mounted) return;
-        setProducts([]);
+        setCatalogMessage("");
+      } catch (error) {
+        if (!mounted || !initial) return;
         setCatalogStatus("error");
         setCatalogMessage(error instanceof Error ? error.message : "No se pudo cargar el catálogo.");
-      });
+      } finally {
+        loading = false;
+      }
+    }
+
+    function refreshVisibleCatalog() {
+      if (document.visibilityState === "visible") void refreshCatalog();
+    }
+
+    void refreshCatalog(true);
+    const interval = window.setInterval(refreshVisibleCatalog, 60_000);
+    document.addEventListener("visibilitychange", refreshVisibleCatalog);
     return () => {
       mounted = false;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshVisibleCatalog);
     };
   }, [authToken, catalogReloadKey, countryCode]);
 
@@ -893,7 +913,7 @@ function App() {
       !checkoutCustomer.lastName.trim() ||
       !checkoutCustomer.email.trim() ||
       !checkoutCustomer.phone.trim() ||
-      (cartHasPhysicalProducts && (
+      (deliveryMethod === "SHIPPING" && cartHasPhysicalProducts && (
         !shippingAddress.addressLine1.trim() ||
         !shippingAddress.city.trim() ||
         !shippingAddress.region.trim()
@@ -945,11 +965,18 @@ function App() {
         taxId: checkoutCustomer.taxId.trim(),
         password: authToken ? undefined : checkoutCustomer.password
       };
+      const fingerprint = JSON.stringify([normalizedCustomer.email, customerType, checkoutMethod, deliveryMethod, shippingAddress, cart]);
+      if (checkoutAttempt.current?.fingerprint !== fingerprint) {
+        checkoutAttempt.current = { fingerprint, key: crypto.randomUUID() };
+      }
       const order = await createStorefrontOrder(
         {
           country: countryCode,
           customerType,
           checkoutMethod,
+          deliveryMethod,
+          checkoutKey: checkoutAttempt.current.key,
+          currency: "USD",
           customer: normalizedCustomer,
           shipping: {
             ...shippingAddress,
@@ -965,6 +992,7 @@ function App() {
         },
         authToken
       );
+      checkoutAttempt.current = null;
       setOrderStatus("created");
       trackStorefrontEvent({
         event: "purchase_order_created",
@@ -983,11 +1011,6 @@ function App() {
         reference: "",
         amount: String(order.total)
       }));
-
-      if (order.demo) {
-        setOrderMessage("Simulación completada. En localhost no se creó una orden ni se procesó un pago real.");
-        return;
-      }
 
       setCart([]);
       setOrderMessage(
@@ -1158,12 +1181,12 @@ function App() {
     const product = routedProduct;
     const facts = [
       ["Plataforma", product.platform],
-      ["Presentación", product.licenseType],
-      ["Duración", product.duration],
-      ["Dispositivos", product.devices],
-      ["Activación", product.activationMode],
-      ["Región", product.region || country.name],
-      ["Idioma", product.language]
+      ["Marca", product.brand],
+      ["Modelo", product.model],
+      ["Color", product.color],
+      ["Capacidad", product.storageCapacity],
+      ["Variante", product.variant],
+      ["SKU", product.sku]
     ].filter((item): item is [string, string] => Boolean(item[1]));
     const related = products.filter((item) => item.id !== product.id && item.category === product.category).slice(0, 4);
 
@@ -1177,7 +1200,7 @@ function App() {
         <div className="product-detail-layout">
           <div className="product-detail-media"><ProductArtwork product={product} large /></div>
           <div className="product-detail-copy">
-            <span className="product-kicker">{product.brand || product.category} · {product.platform}</span>
+            <span className="product-kicker">{[product.brand || product.category, product.model || product.platform, product.variant].filter(Boolean).join(" · ")}</span>
             <h1>{product.name}</h1>
             <p className="product-lead">{product.longDescription}</p>
             <div className="product-detail-benefits">
@@ -1188,10 +1211,10 @@ function App() {
                 <span>{customerType === "wholesale" ? "Precio distribuidor" : "Precio para cliente final"}</span>
                 {product.compareAtPrice && customerType === "final" ? <small>{formatMoney(product.compareAtPrice, country)}</small> : null}
                 <strong>{formatMoney(productPrice(product, customerType), country)}</strong>
-                <em>Precio y disponibilidad se confirman al crear la orden.</em>
+                <em>{product.inStock ? "Precio y disponibilidad se confirman al crear la orden." : "Disponible para consulta."}</em>
               </div>
-              <button className="primary-button" type="button" onClick={() => addToCart(product.id)}><ShoppingCart aria-hidden="true" />Agregar al carrito</button>
-              <button className="secondary-button" type="button" onClick={() => contactByWhatsapp(`Necesito confirmar la compatibilidad de ${product.name}`)}><MessageCircle aria-hidden="true" />Consultar compatibilidad</button>
+              {product.inStock && <button className="primary-button" type="button" onClick={() => addToCart(product.id)}><ShoppingCart aria-hidden="true" />Agregar al carrito</button>}
+              <button className="secondary-button" type="button" onClick={() => contactByWhatsapp(`Quisiera consultar por ${product.name}`)}><MessageCircle aria-hidden="true" />Consultar producto</button>
             </div>
             {customerType === "wholesale" ? <p className="private-price-note"><BadgeCheck aria-hidden="true" />Precio privado habilitado para tu cuenta distribuidor.</p> : null}
           </div>
@@ -1256,7 +1279,7 @@ function App() {
         </section>
 
         <section className="content-section category-section" aria-labelledby="category-title">
-          <div className="section-heading-row"><div className="section-heading"><span>Explora el catálogo</span><h2 id="category-title">Encuentra el software adecuado</h2><p>Categorías organizadas para identificar más rápido la solución que necesitas.</p></div><button className="text-button" type="button" onClick={() => showCatalog()}>Ver todo <ChevronRight aria-hidden="true" /></button></div>
+          <div className="section-heading-row"><div className="section-heading"><span>Explora el catálogo</span><h2 id="category-title">Encuentra tu próximo teléfono o accesorio</h2><p>Categorías organizadas para identificar más rápido la solución que necesitas.</p></div><button className="text-button" type="button" onClick={() => showCatalog()}>Ver todo <ChevronRight aria-hidden="true" /></button></div>
           <div className="category-grid">
             {categories.slice(1).map(({ label, description, icon: Icon }) => <button type="button" key={label} onClick={() => showCatalog(label)}><Icon aria-hidden="true" /><span><strong>{label}</strong><small>{description}</small></span><ChevronRight aria-hidden="true" /></button>)}
           </div>
@@ -1269,7 +1292,7 @@ function App() {
 
         <section className="decision-band" aria-labelledby="decision-title">
           <div><span>Compra informada</span><h2 id="decision-title">Elige la presentación adecuada</h2><p>Antes de comprar, confirma la presentación, las medidas, la cantidad y la cobertura de entrega. Nuestro equipo puede ayudarte a revisar estos datos.</p><button className="secondary-button" type="button" onClick={() => contactByWhatsapp("Necesito orientación para elegir un producto")}>Hablar con soporte <MessageCircle aria-hidden="true" /></button></div>
-          <div className="decision-checklist">{["Edición y versión correctas", "Sistema operativo compatible", "Duración y dispositivos", "Modalidad de activación"].map((item) => <span key={item}><CheckCircle2 aria-hidden="true" />{item}</span>)}</div>
+          <div className="decision-checklist">{["Modelo y variante correctos", "Compatibilidad de accesorios", "Disponibilidad del equipo", "Envío o retiro en local"].map((item) => <span key={item}><CheckCircle2 aria-hidden="true" />{item}</span>)}</div>
         </section>
 
         <section className="content-section process-section" aria-labelledby="process-title">
@@ -1280,7 +1303,7 @@ function App() {
         </section>
 
         <section className="support-band">
-          <div><Headphones aria-hidden="true" /><span><strong>Acompañamiento antes y después de comprar</strong>Consulta compatibilidad, revisa tu orden y solicita orientación de activación.</span></div>
+          <div><Headphones aria-hidden="true" /><span><strong>Acompañamiento antes y después de comprar</strong>Consulta compatibilidad, revisa tu orden y consulta sobre garantía y entrega.</span></div>
           <div><button type="button" onClick={() => navigateTo("help")}>Centro de ayuda</button><button type="button" onClick={() => contactByWhatsapp()}>WhatsApp</button></div>
         </section>
 
@@ -1301,8 +1324,8 @@ function App() {
     return (
       <section className="page-section catalog-page">
         <div className="page-intro">
-          <span>Tienda digital para {country.name}</span>
-          <h1>Software para comprar con claridad</h1>
+          <span>Tienda en línea para {country.name}</span>
+          <h1>Teléfonos y accesorios en Ecuador</h1>
           <p>Filtra por categoría, compara precios y confirma la compatibilidad antes de agregar un producto.</p>
         </div>
         <div className="catalog-toolbar">
@@ -1514,7 +1537,7 @@ function App() {
         </div>
         <div className="support-contact">
           <Headphones size={30} aria-hidden="true" />
-          <div><strong>¿Tu caso requiere revisión?</strong><span>Ten disponible el número de orden, correo de compra y una captura del mensaje de activación.</span></div>
+          <div><strong>¿Tu caso requiere revisión?</strong><span>Ten disponible el número de orden, correo de compra y una descripción del inconveniente.</span></div>
           <button type="button" onClick={() => currentUser ? openAccount() : openLogin()}>Abrir mi cuenta</button>
         </div>
       </section>
@@ -1547,12 +1570,12 @@ function App() {
       },
       refunds: {
         title: "Garantía y devoluciones",
-        intro: "Proceso de revisión para productos digitales y problemas de activación.",
+        intro: "Proceso de revisión para cambios, devoluciones y garantías de productos físicos.",
         sections: [
           ["Antes de comprar", "Confirma que el producto, edición, plataforma y región sean compatibles con el equipo donde será utilizado."],
           ["Soporte postventa", "Si un producto presenta inconvenientes, Dismal Distribuciones verifica la orden, el estado del empaque y la evidencia suministrada."],
           ["Cambio o devolución", "Cuando la revisión confirma una novedad cubierta por la política, Dismal Distribuciones coordina el cambio o devolución aplicable."],
-          ["Productos ya utilizados", "Las condiciones de devolución de un producto digital dependen de si la clave fue revelada, activada o vinculada a una cuenta."],
+          ["Productos ya utilizados", "Indica el número de pedido, el estado del equipo y los accesorios incluidos para revisar tu solicitud."],
           ["Cómo solicitar revisión", "Ingresa a Mi cuenta y conserva el número de orden, correo de compra, capturas y detalles del equipo."]
         ]
       }
@@ -1681,7 +1704,7 @@ function App() {
         <div className="footer-main">
           <div className="footer-brand">
             <img src="/assets/dismal-logo.png" alt="Dismal Distribuciones" />
-            <p>Productos físicos para hogares, negocios y distribuidores de {country.name}.</p>
+            <p>Telefonía y accesorios para clientes y distribuidores de {country.name}.</p>
             <span><ShieldCheck size={17} aria-hidden="true" /> Precio y disponibilidad validados por el sistema central</span>
           </div>
           <div>
@@ -1737,15 +1760,19 @@ function App() {
                 {selectedProduct.benefits.map((benefit) => <span key={benefit}><Check size={16} aria-hidden="true" />{benefit}</span>)}
               </div>
               <dl>
+                {selectedProduct.color && <div><dt>Color</dt><dd>{selectedProduct.color}</dd></div>}
+                {selectedProduct.storageCapacity && <div><dt>Capacidad</dt><dd>{selectedProduct.storageCapacity}</dd></div>}
                 <div><dt>Entrega</dt><dd>{selectedProduct.delivery}</dd></div>
                 <div><dt>Soporte</dt><dd>{selectedProduct.support}</dd></div>
                 <div><dt>Región</dt><dd>{country.name}</dd></div>
               </dl>
               <div className="dialog-purchase">
                 <div><small>Precio {customerType === "wholesale" ? "distribuidor" : "final"}</small><strong>{formatMoney(productPrice(selectedProduct, customerType), country)}</strong></div>
-                <button className="primary-button" type="button" onClick={() => addToCart(selectedProduct.id)}><ShoppingCart size={18} aria-hidden="true" /> Agregar al carrito</button>
+                {selectedProduct.inStock
+                  ? <button className="primary-button" type="button" onClick={() => addToCart(selectedProduct.id)}><ShoppingCart size={18} aria-hidden="true" /> Agregar al carrito</button>
+                  : <button className="secondary-button" type="button" onClick={() => contactByWhatsapp(`Quisiera consultar por ${selectedProduct.name}`)}><MessageCircle size={18} aria-hidden="true" /> Consultar producto</button>}
               </div>
-              <span className="secure-note"><LockKeyhole size={15} aria-hidden="true" /> Precio y disponibilidad confirmados al crear la orden.</span>
+              <span className="secure-note"><LockKeyhole size={15} aria-hidden="true" /> {selectedProduct.inStock ? "Precio y disponibilidad confirmados al crear la orden." : "Disponible para consulta."}</span>
             </div>
           </div>
         </aside>
@@ -1808,7 +1835,11 @@ function App() {
                     <label>WhatsApp<input type="tel" inputMode="tel" autoComplete="tel" maxLength={24} required value={checkoutCustomer.phone} onChange={(event) => updateCheckoutField("phone", event.target.value)} /></label>
                     <label>Documento o RUC<input type="text" inputMode="numeric" autoComplete="off" maxLength={24} value={checkoutCustomer.taxId} onChange={(event) => updateCheckoutField("taxId", event.target.value)} /></label>
                     {!currentUser ? <label className="wide-field">Crea una contraseña<input type="password" autoComplete="new-password" minLength={8} maxLength={128} required value={checkoutCustomer.password || ""} onChange={(event) => updateCheckoutField("password", event.target.value)} /><small>Mínimo 8 caracteres para proteger tus pedidos.</small></label> : null}
-                    {cartHasPhysicalProducts ? (
+                    <label className="wide-field">Entrega<select value={deliveryMethod} onChange={(event) => setDeliveryMethod(event.target.value === "PICKUP" ? "PICKUP" : "SHIPPING")}>
+                      <option value="SHIPPING">Envío dentro de Ecuador</option>
+                      <option value="PICKUP">Retiro en el local</option>
+                    </select></label>
+                    {deliveryMethod === "SHIPPING" ? (
                       <>
                         <label className="wide-field">Dirección de entrega<input type="text" autoComplete="street-address" maxLength={220} required value={shippingAddress.addressLine1} onChange={(event) => setShippingAddress((current) => ({ ...current, addressLine1: event.target.value }))} /></label>
                         <label className="wide-field">Complemento o referencia<input type="text" maxLength={220} value={shippingAddress.addressLine2} onChange={(event) => setShippingAddress((current) => ({ ...current, addressLine2: event.target.value }))} /></label>
@@ -1818,7 +1849,7 @@ function App() {
                         <label>Indicaciones de entrega<input type="text" maxLength={500} value={shippingAddress.notes} onChange={(event) => setShippingAddress((current) => ({ ...current, notes: event.target.value }))} /></label>
                       </>
                     ) : (
-                      <p className="wide-field">Esta orden es completamente digital. Recibirás las activaciones en tu correo después de confirmar el pago.</p>
+                      <p className="wide-field">Retira el pedido cuando el local confirme que está listo.</p>
                     )}
                   </div>
 
@@ -1856,13 +1887,11 @@ function App() {
                 <div className="order-created-summary">
                   <CheckCircle2 size={26} aria-hidden="true" />
                   <div><span>Número de orden</span><strong>{createdOrder.orderNumber}</strong></div>
-                  {!createdOrder.demo ? <div><span>Total confirmado</span><strong>{new Intl.NumberFormat(country.locale, { style: "currency", currency: createdOrder.currency }).format(createdOrder.total)}</strong></div> : null}
+                  <div><span>Total confirmado</span><strong>{new Intl.NumberFormat(country.locale, { style: "currency", currency: createdOrder.currency }).format(createdOrder.total)}</strong></div>
                 </div>
                 {orderMessage ? <p className={`checkout-message ${paymentSubmissionStatus === "error" ? "error" : "created"}`} role={paymentSubmissionStatus === "error" ? "alert" : "status"}>{orderMessage}</p> : null}
 
-                {createdOrder.demo ? (
-                  <button className="secondary-button full-width" type="button" onClick={() => setCheckoutOpen(false)}>Cerrar simulación</button>
-                ) : createdOrder.status === "PREPARING" ? (
+                {createdOrder.status === "PREPARING" ? (
                   <div className="checkout-complete-state"><PackageCheck size={30} aria-hidden="true" /><strong>Pedido en preparación</strong><span>Tu compra fue aprobada y el equipo de bodega está preparando el despacho.</span><button className="primary-button full-width" type="button" onClick={() => { setCheckoutOpen(false); openAccount(); }}>Ver mi pedido</button></div>
                 ) : createdOrder.status === "PAYMENT_REVIEW" ? (
                   <div className="checkout-review-state"><Clock3 size={28} aria-hidden="true" /><strong>Pago en revisión</strong><span>Un responsable comprobará referencia y monto en la cuenta bancaria. La orden cambiará de estado cuando termine la validación.</span><button className="secondary-button full-width" type="button" onClick={() => { setCheckoutOpen(false); openAccount(); }}>Ver estado de la orden</button></div>

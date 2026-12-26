@@ -1,6 +1,6 @@
 # Dismal Distribuciones
 
-Plataforma omnicanal para la venta y distribucion de productos fisicos en Ecuador y Peru. Este proyecto nace como una replica independiente de Dismal y conserva su arquitectura multiaplicacion, pero cambia el dominio principal de licencias digitales a catalogo, inventario, preparacion, despacho y entrega fisica.
+Plataforma omnicanal para la venta y distribucion de productos fisicos exclusivamente en Ecuador. Este proyecto nace como una replica independiente de Dismal y conserva su arquitectura multiaplicacion, pero cambia el dominio principal de licencias digitales a catalogo, inventario, preparacion, despacho y entrega fisica.
 
 ## Aplicaciones
 
@@ -15,6 +15,8 @@ Plataforma omnicanal para la venta y distribucion de productos fisicos en Ecuado
 La migracion `V23__physical_commerce_foundation.sql` incorpora SKU, codigo de barras, marca, inventario por cantidad, peso y dimensiones de empaque, ademas de la direccion y seguimiento del envio. Los estados de pedido contemplan preparacion, despacho y entrega.
 
 ## Ejecucion
+
+Para Ubuntu Server en Proxmox, consultar la [guía de instalación en red local](docs/DISMAL_LAN.md).
 
 Backend: `./mvnw spring-boot:run`
 

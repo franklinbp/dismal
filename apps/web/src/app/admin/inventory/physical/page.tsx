@@ -9,7 +9,7 @@ import AdminHeader from "@/components/admin/AdminHeader";
 import AdminActionButton from "@/components/admin/AdminActionButton";
 
 type Product = { id: string; name: string; physicalProduct?: boolean; stockQuantity?: number; reservedQuantity?: number };
-type Serial = { id: string; licenseKey: string; status: string; usedActivations: number; softwareId: string; purchasePrice: number; ownerEmail?: string };
+type Serial = { id: string; licenseKey: string; secondaryImei?: string; status: string; usedActivations: number; softwareId: string; purchasePrice: number; ownerEmail?: string };
 type Page<T> = { content: T[]; totalPages: number };
 type Assignment = { saleId: string; clientName: string; clientEmail: string; assignedAt: string };
 
@@ -89,7 +89,7 @@ export default function PhysicalInventoryPage() {
   const available = serials.filter((serial) => serial.status === "ACTIVE" && serial.usedActivations === 0).length;
   const delivered = serials.filter((serial) => serial.usedActivations > 0).length;
   const filtered = useMemo(() => serials.filter((serial) =>
-    `${serial.licenseKey} ${serial.ownerEmail || ""}`.toLowerCase().includes(search.toLowerCase())
+    `${serial.licenseKey} ${serial.secondaryImei || ""} ${serial.ownerEmail || ""}`.toLowerCase().includes(search.toLowerCase())
   ), [serials, search]);
 
   const refresh = async () => { await Promise.all([loadSerials(), loadProducts()]); };
@@ -98,6 +98,9 @@ export default function PhysicalInventoryPage() {
     if (!productId || entries.length === 0 || cost.trim() === "" || !Number.isFinite(Number(cost)) || Number(cost) < 0) {
       setError("Selecciona un producto, ingresa sus series y un costo válido por unidad."); return;
     }
+    if (entries.some((entry) => entry.split(",").length > 2)) {
+      setError("Ingresa hasta dos IMEI por unidad."); return;
+    }
     if (new Set(entries.map((key) => key.toLowerCase())).size !== entries.length) {
       setError("Hay números de serie repetidos en la carga. Cada unidad debe tener una serie única."); return;
     }
@@ -105,7 +108,10 @@ export default function PhysicalInventoryPage() {
     try {
       await apiFetch("/api/backend/api/v1/inventory/licenses/bulk", {
         method: "POST",
-        body: JSON.stringify({ licenses: entries.map((licenseKey) => ({ softwareId: productId, licenseKey, purchasePrice: Number(cost), maxActivations: 1 })) }),
+        body: JSON.stringify({ licenses: entries.map((entry) => {
+          const [licenseKey, secondaryImei] = entry.split(",").map((part) => part.trim());
+          return { softwareId: productId, licenseKey, secondaryImei: secondaryImei || undefined, purchasePrice: Number(cost), maxActivations: 1 };
+        }) }),
       });
       setKeys("");
       setNotice(`Se ingresaron ${entries.length} unidades con su número de serie.`);
@@ -156,7 +162,7 @@ export default function PhysicalInventoryPage() {
       {selected && <div className="grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
         <div className="glass-panel rounded-3xl p-6">
           <h2 className="text-lg font-semibold">Ingresar existencias</h2>
-          <p className="mt-2 text-sm text-slate-500">Escribe o pega una serie por línea. Todas las unidades de esta carga tendrán el mismo costo.</p>
+          <p className="mt-2 text-sm text-slate-500">Ingresa una unidad por línea. Si tiene dos IMEI, sepáralos con una coma. Todas las unidades de esta carga tendrán el mismo costo.</p>
           <label className="mt-4 block text-sm">Números de serie
             <textarea aria-label="Números de serie" className="mt-2 min-h-48 w-full rounded-xl border border-slate-200 p-3 font-mono text-sm" value={keys} disabled={saving} onChange={(event) => setKeys(event.target.value)} placeholder={"SERIE-001\nSERIE-002"} />
           </label>
@@ -172,7 +178,7 @@ export default function PhysicalInventoryPage() {
           <div className="max-h-[600px] overflow-auto"><table className="w-full text-left text-sm">
             <thead><tr className="border-b border-slate-200"><th className="py-3">Serie / Estado</th><th>Costo</th><th>Acciones</th></tr></thead>
             <tbody>{filtered.map((serial) => <tr key={serial.id} className="border-b border-slate-100">
-              <td className="py-3"><p className="break-all font-mono">{serial.licenseKey}</p><p className="mt-1 text-xs text-slate-500">{serial.usedActivations > 0 ? "Entregada" : serial.status === "ACTIVE" ? "Disponible" : "Inactiva"}</p></td>
+              <td className="py-3"><p className="break-all font-mono">{serial.licenseKey}{serial.secondaryImei ? ` / ${serial.secondaryImei}` : ""}</p><p className="mt-1 text-xs text-slate-500">{serial.usedActivations > 0 ? "Entregada" : serial.status === "ACTIVE" ? "Disponible" : "Inactiva"}</p></td>
               <td className="pr-3">{formatCurrency(serial.purchasePrice)}</td>
               <td><div className="flex flex-wrap gap-2">
                 <button className="text-cyan-700 underline" onClick={() => setHistorySerial(serial)}>Ver entrega</button>

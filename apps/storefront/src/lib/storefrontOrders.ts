@@ -7,6 +7,9 @@ export type StorefrontOrderRequest = {
   checkoutMethod: "BANK_TRANSFER" | "CUSTOMER_CREDIT";
   customer: CheckoutCustomer;
   shipping: ShippingAddress;
+  deliveryMethod: "SHIPPING" | "PICKUP";
+  checkoutKey?: string;
+  currency?: "USD";
   items: CartItem[];
 };
 
@@ -19,6 +22,7 @@ export type StorefrontOrderResponse = {
   customerType: "FINAL" | "DISTRIBUTOR";
   checkoutMethod: "BANK_TRANSFER" | "CUSTOMER_CREDIT";
   paymentRequired: boolean;
+  deliveryMethod?: "SHIPPING" | "PICKUP";
   email?: string;
   firstName?: string;
   lastName?: string;
@@ -56,32 +60,12 @@ export type StorefrontOrderResponse = {
     subtotal: number;
   }>;
   paymentUrl?: string;
-  demo?: boolean;
 };
 
 export async function createStorefrontOrder(
   request: StorefrontOrderRequest,
   token?: string
 ): Promise<StorefrontOrderResponse> {
-  if (!getApiBaseUrl()) {
-    return {
-      orderId: `local-${Date.now()}`,
-      orderNumber: "DEMO",
-      status: "PENDING_PAYMENT",
-      country: request.country,
-      currency: "USD",
-      customerType: request.customerType === "wholesale" ? "DISTRIBUTOR" : "FINAL",
-      checkoutMethod: request.checkoutMethod,
-      paymentRequired: true,
-      subtotal: 0,
-      discountTotal: 0,
-      total: 0,
-      createdAt: new Date().toISOString(),
-      items: [],
-      demo: true
-    };
-  }
-
   return apiRequest<StorefrontOrderResponse>("/api/public/storefront/orders", {
     method: "POST",
     headers: {

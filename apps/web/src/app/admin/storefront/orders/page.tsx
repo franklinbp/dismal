@@ -25,6 +25,8 @@ type StorefrontOrder = {
   lastName?: string;
   phone?: string;
   taxId?: string;
+  deliveryMethod?: "SHIPPING" | "PICKUP";
+  serialUnitCount?: number;
   shippingRecipient?: string;
   shippingAddressLine1?: string;
   shippingAddressLine2?: string;
@@ -120,6 +122,9 @@ export default function StorefrontOrdersPage() {
           || null;
         setReviewAccountId(next?.paymentAccountId || "");
         setReviewNotes(next?.paymentReviewNotes || "");
+        setCarrier("");
+        setTrackingNumber("");
+        setUnitIdentifiers("");
         return next;
       });
     } catch (err) {
@@ -142,6 +147,9 @@ export default function StorefrontOrdersPage() {
     setSelected(order);
     setReviewAccountId(order.paymentAccountId || "");
     setReviewNotes(order.paymentReviewNotes || "");
+    setCarrier("");
+    setTrackingNumber("");
+    setUnitIdentifiers("");
     setError(null);
     setNotice(null);
   };
@@ -171,6 +179,36 @@ export default function StorefrontOrdersPage() {
       await loadData();
     } catch (err) {
       setError((err as ApiError)?.message || "No se pudo completar la revisión del pago.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const [carrier, setCarrier] = useState("");
+  const [trackingNumber, setTrackingNumber] = useState("");
+  const [unitIdentifiers, setUnitIdentifiers] = useState("");
+  const scannedUnits = unitIdentifiers.split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
+  const expectedUnitCount = selected?.serialUnitCount ?? 0;
+
+  const updateFulfillment = async (action: "ready" | "ship" | "deliver" | "pickup") => {
+    if (!selected) return;
+    setSubmitting(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await apiFetch(`/api/backend/api/v1/storefront/orders/${encodeURIComponent(selected.orderNumber)}/${action}`, {
+        method: "POST",
+        body: action === "ship"
+          ? JSON.stringify({ carrier: carrier.trim(), trackingNumber: trackingNumber.trim(), unitIdentifiers: scannedUnits })
+          : action === "pickup" ? JSON.stringify({ unitIdentifiers: scannedUnits }) : undefined,
+      });
+      setCarrier("");
+      setTrackingNumber("");
+      setUnitIdentifiers("");
+      setNotice("Pedido actualizado.");
+      await loadData();
+    } catch (err) {
+      setError((err as ApiError)?.message || "No se pudo actualizar el pedido.");
     } finally {
       setSubmitting(false);
     }
@@ -239,7 +277,7 @@ export default function StorefrontOrdersPage() {
               <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-3 text-sm">
                 <dt className="text-slate/60">Cliente</dt><dd className="break-words text-ink">{`${selected.firstName || ""} ${selected.lastName || ""}`.trim() || selected.email}</dd>
                 <dt className="text-slate/60">Correo</dt><dd className="break-all text-ink">{selected.email}</dd>
-                <dt className="text-slate/60">Entrega</dt><dd className="text-ink">{[selected.shippingAddressLine1, selected.shippingAddressLine2, selected.shippingCity, selected.shippingRegion].filter(Boolean).join(", ") || "No informada"}</dd>
+                <dt className="text-slate/60">Entrega</dt><dd className="text-ink">{selected.deliveryMethod === "PICKUP" ? "Retiro en el local" : [selected.shippingAddressLine1, selected.shippingAddressLine2, selected.shippingCity, selected.shippingRegion].filter(Boolean).join(", ") || "No informada"}</dd>
                 <dt className="text-slate/60">Guía</dt><dd className="text-ink">{selected.trackingNumber ? `${selected.shippingCarrier || "Transportista"} · ${selected.trackingNumber}` : "Pendiente"}</dd>
                 <dt className="text-slate/60">Banco origen</dt><dd className="text-ink">{selected.paymentClaimBank || "No informado"}</dd>
                 <dt className="text-slate/60">Pagador</dt><dd className="text-ink">{selected.paymentClaimPayer || "No informado"}</dd>
@@ -248,6 +286,17 @@ export default function StorefrontOrdersPage() {
                 <dt className="text-slate/60">Esperado</dt><dd className="font-semibold text-ink">{new Intl.NumberFormat("es", { style: "currency", currency: selected.currency }).format(selected.total)}</dd>
               </dl>
               <div className="border-y border-smoke py-4"><p className="text-xs font-semibold text-slate/60">Productos</p>{selected.items.map((item) => <p className="mt-2 flex justify-between gap-3 text-sm" key={item.productId}><span>{item.quantity} × {item.productName}</span><strong>{new Intl.NumberFormat("es", { style: "currency", currency: selected.currency }).format(item.subtotal)}</strong></p>)}</div>
+              {selected.status === "PREPARING" && <button type="button" className="btn btn-primary" disabled={submitting} onClick={() => void updateFulfillment("ready")}>{selected.deliveryMethod === "PICKUP" ? "Marcar listo para retiro" : "Marcar listo para envío"}</button>}
+              {selected.status === "READY_FOR_DISPATCH" && expectedUnitCount > 0 &&
+                <label className="block">IMEI o serie de cada equipo ({expectedUnitCount})<textarea className="mt-1 block w-full border border-smoke p-2 font-mono" rows={3} maxLength={20000} value={unitIdentifiers} onChange={(event) => setUnitIdentifiers(event.target.value)} placeholder="Escanea o escribe un identificador por línea" /></label>}
+              {selected.status === "READY_FOR_DISPATCH" && (selected.deliveryMethod === "PICKUP" ?
+                <button type="button" className="btn btn-primary" disabled={submitting || scannedUnits.length !== expectedUnitCount} onClick={() => void updateFulfillment("pickup")}>Confirmar retiro</button> :
+                <form key={selected.orderId} className="space-y-3" onSubmit={(event) => { event.preventDefault(); void updateFulfillment("ship"); }}>
+                  <label className="block">Transportista<input className="mt-1 block w-full border border-smoke p-2" required maxLength={100} value={carrier} onChange={(event) => setCarrier(event.target.value)} /></label>
+                  <label className="block">Número de guía<input className="mt-1 block w-full border border-smoke p-2" required maxLength={120} value={trackingNumber} onChange={(event) => setTrackingNumber(event.target.value)} /></label>
+                  <button className="btn btn-primary" disabled={submitting || !carrier.trim() || !trackingNumber.trim() || scannedUnits.length !== expectedUnitCount}>Confirmar despacho</button>
+                </form>)}
+              {selected.status === "SHIPPED" && <button type="button" className="btn btn-primary" disabled={submitting} onClick={() => void updateFulfillment("deliver")}>Confirmar entrega</button>}
               {selected.status === "PAYMENT_REVIEW" ? (
                 <div className="space-y-3">
                   <label className="block text-sm font-semibold text-slate/75">Cuenta donde ingresó<select className="mt-2 h-11 w-full border border-smoke bg-white px-3 text-sm" value={reviewAccountId} onChange={(event) => setReviewAccountId(event.target.value)}><option value="">Seleccionar cuenta</option>{publicBankAccounts.filter((account) => account.active && account.countryCode === selected.country && account.currency === selected.currency).map((account) => <option key={account.id} value={account.id}>{account.bankName || account.name} · {account.accountNumber}</option>)}</select></label>

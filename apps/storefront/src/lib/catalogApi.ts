@@ -1,4 +1,3 @@
-import { getFallbackProducts } from "../data/fallbackProducts";
 import type { CountryCode, StorefrontProduct } from "../types";
 import { apiRequest, getApiBaseUrl } from "./api";
 import {
@@ -18,6 +17,10 @@ type PublicProductResponse = {
   imageUrl?: string;
   sku?: string;
   brand?: string;
+  model?: string;
+  variant?: string;
+  color?: string;
+  storageCapacity?: string;
   physicalProduct?: boolean;
   availableQuantity?: number;
   inStock?: boolean;
@@ -26,12 +29,7 @@ type PublicProductResponse = {
   compatibility?: string[];
   requirements?: string[];
   tags?: string[];
-  licenseType?: string;
-  activationMode?: string;
-  duration?: string;
-  devices?: string;
-  language?: string;
-  region?: string;
+
   publicPrice?: number | string;
   effectivePrice?: number | string;
   finalPrice?: number | string;
@@ -81,47 +79,44 @@ function fromApiProduct(product: PublicProductResponse): StorefrontProduct | nul
   const wholesalePrice = toOptionalNumber(product.wholesalePrice);
   const publicPrice = toOptionalNumber(product.publicPrice);
   const sourceDescription = product.description?.trim() || "";
-  const physicalProduct = product.physicalProduct !== false;
+  if (product.physicalProduct !== true) return null;
   const availableQuantity = Math.max(0, Math.trunc(toOptionalNumber(product.availableQuantity) ?? 0));
   const genericDescription = /licencia digital.*(entrega|soporte)|software original/i.test(sourceDescription);
   const description = !sourceDescription || genericDescription
-    ? defaultProductDescription(category)
+    ? defaultProductDescription()
     : sourceDescription;
 
   return {
     id,
-    slug: slugifyProduct(name),
+    slug: product.color?.trim() || product.storageCapacity?.trim()
+      ? `${slugifyProduct(name)}-${id}`
+      : slugifyProduct(name),
     sku: product.sku?.trim() || undefined,
+    model: product.model?.trim() || undefined,
+    variant: product.variant?.trim() || undefined,
+    color: product.color?.trim() || undefined,
+    storageCapacity: product.storageCapacity?.trim() || undefined,
     name,
     shortName: name,
     brand: product.brand?.trim() || inferProductBrand(name),
-    physicalProduct,
+    physicalProduct: true,
     availableQuantity,
     inStock: product.inStock === true && availableQuantity > 0,
     description,
     longDescription: description,
-    platform: product.platform?.trim() || "Digital",
+    platform: product.platform?.trim() || "Producto físico",
     imageUrl: sanitizeImageUrl(product.imageUrl),
     gallery: [],
     category,
     subcategory: product.subcategory?.trim() || undefined,
     badge: publicPrice && publicPrice > finalPrice ? "Oferta" : undefined,
-    benefits: defaultProductBenefits(category),
+    benefits: defaultProductBenefits(),
     compatibility: Array.isArray(product.compatibility) ? product.compatibility.filter(Boolean) : [],
     requirements: Array.isArray(product.requirements) ? product.requirements.filter(Boolean) : [],
     commercialTags: Array.isArray(product.tags) ? product.tags.filter(Boolean) : [],
-    licenseType: product.licenseType?.trim() || undefined,
-    activationMode: product.activationMode?.trim() || undefined,
-    duration: product.duration?.trim() || undefined,
-    devices: product.devices?.trim() || undefined,
-    language: product.language?.trim() || undefined,
-    region: product.region?.trim() || undefined,
-    delivery: physicalProduct
-      ? "Despacho físico después de confirmar el pago y las existencias."
-      : "Entrega digital después de confirmar el pago.",
-    support: physicalProduct
-      ? "Soporte postventa para cambios, garantía y seguimiento."
-      : "Soporte para la activación y uso de tu producto digital.",
+
+    delivery: "Envío en Ecuador o retiro en el local después de confirmar el pago.",
+    support: "Soporte postventa para garantía y seguimiento.",
     finalPrice,
     wholesalePrice: wholesalePrice && wholesalePrice > 0 ? wholesalePrice : undefined,
     compareAtPrice: publicPrice && publicPrice > finalPrice ? publicPrice : undefined
@@ -129,7 +124,7 @@ function fromApiProduct(product: PublicProductResponse): StorefrontProduct | nul
 }
 
 export async function fetchProducts(country: CountryCode, token?: string): Promise<StorefrontProduct[]> {
-  if (!getApiBaseUrl()) return getFallbackProducts(country);
+  if (!getApiBaseUrl()) return [];
 
   const data = await apiRequest<PublicProductResponse[]>(
     `/api/public/products?country=${encodeURIComponent(country)}`,

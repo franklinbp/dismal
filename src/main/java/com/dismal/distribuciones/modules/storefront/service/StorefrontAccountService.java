@@ -56,6 +56,9 @@ public class StorefrontAccountService {
                         order.getSaleId() == null || !customer.isEmailVerified()
                                 ? java.util.List.<StorefrontLicenseResponse>of()
                                 : salesService.listSaleLicenses(order.getSaleId()).stream()
+                                        .filter(license -> order.getItems().stream().noneMatch(item ->
+                                                Boolean.TRUE.equals(item.getSoftware().getPhysicalProduct())
+                                                        && item.getSoftware().getId().equals(license.softwareId())))
                                         .map(license -> new StorefrontLicenseResponse(
                                                 license.licenseId(),
                                                 license.softwareId(),
@@ -96,7 +99,7 @@ public class StorefrontAccountService {
         }
         if (order.getStatus() != StorefrontOrderStatus.PENDING_PAYMENT
                 || order.getSaleId() != null
-                || order.getPaymentClaimedAt() != null) {
+                || (order.getPaymentClaimedAt() != null && order.getPaymentReviewedAt() == null)) {
             throw new BadRequestException("Solo puedes cancelar pedidos pendientes que aun no tienen un pago reportado.");
         }
 

@@ -28,6 +28,11 @@ public class License {
     @Column(unique = true, nullable = false, updatable = false, length = 1024)
     private String licenseKey;
 
+    @JsonIgnore
+    @Convert(converter = LicenseKeyConverter.class)
+    @Column(name = "secondary_imei", updatable = false, length = 1024)
+    private String secondaryImei;
+
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal purchasePrice;
 

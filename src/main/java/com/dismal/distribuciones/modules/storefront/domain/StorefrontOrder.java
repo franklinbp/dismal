@@ -70,6 +70,20 @@ public class StorefrontOrder {
     private StorefrontOrderStatus status;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "delivery_method", nullable = false)
+    @Builder.Default
+    private DeliveryMethod deliveryMethod = DeliveryMethod.SHIPPING;
+
+    @Column(name = "inventory_consumed", nullable = false)
+    private boolean inventoryConsumed;
+
+    @Column(name = "picked_up_by", length = 160)
+    private String pickedUpBy;
+
+    @Column(name = "checkout_key")
+    private UUID checkoutKey;
+
+    @Enumerated(EnumType.STRING)
     @Column(name = "checkout_method", nullable = false, length = 32)
     private StorefrontCheckoutMethod checkoutMethod;
 

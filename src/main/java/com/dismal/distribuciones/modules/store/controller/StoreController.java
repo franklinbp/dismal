@@ -46,6 +46,10 @@ public class StoreController {
             String sku,
             String barcode,
             String brand,
+            String model,
+            String variant,
+            String color,
+            String storageCapacity,
             Boolean physicalProduct,
             Boolean serialTracked,
             Integer stockQuantity,
@@ -64,6 +68,10 @@ public class StoreController {
                     software.getSku(),
                     software.getBarcode(),
                     software.getBrand(),
+                    software.getModel(),
+                    software.getVariant(),
+                    software.getColor(),
+                    software.getStorageCapacity(),
                     Boolean.TRUE.equals(software.getPhysicalProduct()),
                     Boolean.TRUE.equals(software.getSerialTracked()),
                     software.getStockQuantity(),
@@ -83,6 +91,10 @@ public class StoreController {
             String sku,
             String barcode,
             String brand,
+            String model,
+            String variant,
+            @jakarta.validation.constraints.Size(max = 80) String color,
+            @jakarta.validation.constraints.Size(max = 40) String storageCapacity,
             Boolean physicalProduct,
             Boolean serialTracked,
             Integer stockQuantity,
@@ -99,6 +111,10 @@ public class StoreController {
                     .sku(sku)
                     .barcode(barcode)
                     .brand(brand)
+                    .model(model)
+                    .variant(variant)
+                    .color(color == null ? null : color.trim())
+                    .storageCapacity(storageCapacity == null ? null : storageCapacity.trim())
                     .physicalProduct(Boolean.TRUE.equals(physicalProduct))
                     .serialTracked(Boolean.TRUE.equals(physicalProduct) && Boolean.TRUE.equals(serialTracked))
                     .stockQuantity(Boolean.TRUE.equals(serialTracked) ? 0 : stockQuantity != null ? Math.max(0, stockQuantity) : 0)
@@ -108,7 +124,7 @@ public class StoreController {
 
     @PostMapping("/product")
     @PreAuthorize("hasAnyAuthority('ADMIN', 'MANAGER')")
-    public ResponseEntity<SoftwareResponse> createSoftware(@RequestBody SoftwareRequest request) {
+    public ResponseEntity<SoftwareResponse> createSoftware(@Valid @RequestBody SoftwareRequest request) {
         Software savedSoftware = storeService.saveSoftware(
                 request.toSoftware(),
                 request.ecFinalPrice() != null ? request.ecFinalPrice() : request.price(),
@@ -119,7 +135,7 @@ public class StoreController {
 
     @PostMapping("/products")
     @PreAuthorize("hasAnyAuthority('ADMIN', 'MANAGER')")
-    public ResponseEntity<SoftwareResponse> createSoftwareV2(@RequestBody SoftwareRequest request) {
+    public ResponseEntity<SoftwareResponse> createSoftwareV2(@Valid @RequestBody SoftwareRequest request) {
         return createSoftware(request);
     }
 
@@ -147,7 +163,7 @@ public class StoreController {
 
     @PutMapping("/product/{id}")
     @PreAuthorize("hasAnyAuthority('ADMIN', 'MANAGER')")
-    public ResponseEntity<SoftwareResponse> updateSoftware(@PathVariable UUID id, @RequestBody SoftwareRequest request) {
+    public ResponseEntity<SoftwareResponse> updateSoftware(@PathVariable UUID id, @Valid @RequestBody SoftwareRequest request) {
         Software updatedSoftware = storeService.updateSoftware(
                 id,
                 request.toSoftware(),
@@ -159,7 +175,7 @@ public class StoreController {
 
     @PutMapping("/products/{id}")
     @PreAuthorize("hasAnyAuthority('ADMIN', 'MANAGER')")
-    public ResponseEntity<SoftwareResponse> updateSoftwareV2(@PathVariable UUID id, @RequestBody SoftwareRequest request) {
+    public ResponseEntity<SoftwareResponse> updateSoftwareV2(@PathVariable UUID id, @Valid @RequestBody SoftwareRequest request) {
         return updateSoftware(id, request);
     }
 

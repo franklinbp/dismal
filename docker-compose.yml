@@ -17,7 +17,7 @@ services:
     build: .
     environment:
       SPRING_PROFILES_ACTIVE: prod
-      PORT: ${PORT:-8080}
+      PORT: "8080"
       DB_URL: jdbc:postgresql://db:5432/dismal_db
       DB_USER: dismal
       DB_PASSWORD: ${DB_PASSWORD}
@@ -54,7 +54,7 @@ services:
       DISMAL_CRM_WHATSAPP_ID_BY_COUNTRY: ${DISMAL_CRM_WHATSAPP_ID_BY_COUNTRY:-}
       WOOCOMMERCE_API_KEY: ${WOOCOMMERCE_API_KEY:-}
     ports:
-      - "127.0.0.1:9002:8080"
+      - "127.0.0.1:${DISMAL_API_HOST_PORT:-9002}:8080"
     depends_on:
       db:
         condition: service_healthy
@@ -63,10 +63,9 @@ services:
     build: ./apps/web
     environment:
       NODE_ENV: production
-      BASE_API_URL: http://dismal-api:8080
-      NEXT_PUBLIC_BASE_API_URL: http://dismal-api:8080
+      BASE_API_URL: http://backend:8080
     ports:
-      - "127.0.0.1:6002:3000"
+      - "127.0.0.1:${DISMAL_ADMIN_HOST_PORT:-6002}:3000"
     depends_on:
       - backend
     restart: unless-stopped

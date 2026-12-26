@@ -1,11 +1,11 @@
 <?php
 /**
  * Plugin Name: Dismal WooCommerce Bridge
- * Plugin URI: https://dismal.com
+ * Plugin URI: https://dismal.vip
  * Description: Synchronizes paid WooCommerce orders with the Dismal backend.
  * Version: 1.0.0
  * Author: Dismal
- * Author URI: https://dismal.com
+ * Author URI: https://dismal.vip
  * Requires Plugins: woocommerce
  * Text Domain: dismal-woocommerce-bridge
  */
@@ -14,17 +14,17 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
-define('MALSKN_WC_BRIDGE_VERSION', '1.0.0');
-define('MALSKN_WC_BRIDGE_FILE', __FILE__);
-define('MALSKN_WC_BRIDGE_DIR', plugin_dir_path(__FILE__));
-define('MALSKN_WC_BRIDGE_URL', plugin_dir_url(__FILE__));
+define('DISMAL_WC_BRIDGE_VERSION', '1.0.0');
+define('DISMAL_WC_BRIDGE_FILE', __FILE__);
+define('DISMAL_WC_BRIDGE_DIR', plugin_dir_path(__FILE__));
+define('DISMAL_WC_BRIDGE_URL', plugin_dir_url(__FILE__));
 
-require_once MALSKN_WC_BRIDGE_DIR . 'includes/class-dismal-bridge-settings.php';
-require_once MALSKN_WC_BRIDGE_DIR . 'includes/class-dismal-bridge-api-client.php';
-require_once MALSKN_WC_BRIDGE_DIR . 'includes/class-dismal-bridge-product-meta.php';
-require_once MALSKN_WC_BRIDGE_DIR . 'includes/class-dismal-bridge-order-sync.php';
-require_once MALSKN_WC_BRIDGE_DIR . 'includes/class-dismal-bridge-customer-accounts.php';
-require_once MALSKN_WC_BRIDGE_DIR . 'includes/class-dismal-bridge-customer-import.php';
+require_once DISMAL_WC_BRIDGE_DIR . 'includes/class-dismal-bridge-settings.php';
+require_once DISMAL_WC_BRIDGE_DIR . 'includes/class-dismal-bridge-api-client.php';
+require_once DISMAL_WC_BRIDGE_DIR . 'includes/class-dismal-bridge-product-meta.php';
+require_once DISMAL_WC_BRIDGE_DIR . 'includes/class-dismal-bridge-order-sync.php';
+require_once DISMAL_WC_BRIDGE_DIR . 'includes/class-dismal-bridge-customer-accounts.php';
+require_once DISMAL_WC_BRIDGE_DIR . 'includes/class-dismal-bridge-customer-import.php';
 
 final class Dismal_WooCommerce_Bridge
 {
@@ -51,7 +51,7 @@ final class Dismal_WooCommerce_Bridge
             return;
         }
 
-        require_once MALSKN_WC_BRIDGE_DIR . 'includes/class-dismal-bridge-credit-gateway.php';
+        require_once DISMAL_WC_BRIDGE_DIR . 'includes/class-dismal-bridge-credit-gateway.php';
 
         Dismal_Bridge_Settings::register();
         Dismal_Bridge_Product_Meta::register();

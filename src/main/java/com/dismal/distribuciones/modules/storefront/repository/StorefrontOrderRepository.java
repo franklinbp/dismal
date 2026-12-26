@@ -15,6 +15,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface StorefrontOrderRepository extends JpaRepository<StorefrontOrder, UUID> {
+    Optional<StorefrontOrder> findByEmailAndCheckoutKey(String email, UUID checkoutKey);
+
     boolean existsByOrderNumber(String orderNumber);
 
     Optional<StorefrontOrder> findByOrderNumber(String orderNumber);
@@ -35,7 +37,12 @@ public interface StorefrontOrderRepository extends JpaRepository<StorefrontOrder
 
     Page<StorefrontOrder> findByStatusOrderByCreatedAtAsc(StorefrontOrderStatus status, Pageable pageable);
 
+    @Query("select o.orderNumber from StorefrontOrder o where o.status = :status "
+            + "and coalesce(o.paymentReviewedAt, o.createdAt) <= :cutoff and o.saleId is null order by o.createdAt")
+    java.util.List<String> findUnpaidOrderNumbers(@Param("status") StorefrontOrderStatus status,
+            @Param("cutoff") java.time.LocalDateTime cutoff, Pageable pageable);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select o from StorefrontOrder o left join fetch o.items where o.orderNumber = :orderNumber")
+    @Query("select o from StorefrontOrder o where o.orderNumber = :orderNumber")
     Optional<StorefrontOrder> findByOrderNumberForUpdate(@Param("orderNumber") String orderNumber);
 }

@@ -11,8 +11,8 @@ type SiteMetadata = {
 const site: SiteMetadata = {
   domain: "https://dismalec.com",
   language: "es-EC",
-  title: "Dismal Ecuador | Tecnología y licencias digitales",
-  description: "Compra computadoras, impresoras, telefonía móvil, discos SSD y licencias digitales en Ecuador."
+  title: "Dismal Distribuciones | Telefonía y accesorios en Ecuador",
+  description: "Consulta el catálogo de teléfonos y accesorios de Dismal Distribuciones. Elige envío en Ecuador o retiro en el local."
 };
 
 const publicRoutes = ["/", "/catalogo", "/ofertas", "/distribuidores", "/nosotros", "/ayuda", "/terminos", "/privacidad", "/garantia"];

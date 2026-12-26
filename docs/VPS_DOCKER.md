@@ -2,8 +2,19 @@
 
 This production setup runs PostgreSQL on the private Compose network, while
 Spring Boot and Next.js join the Easypanel proxy network. Traefik is the only
-public listener on ports `80` and `443`; ports `9001` and `6001` remain bound
+public listener on ports `80` and `443`; ports `9002` and `6002` remain bound
 to host loopback for diagnostics.
+
+The deployment uses only PostgreSQL for Dismal. Its database stays on the
+private network and the admin panel reaches its own API at `http://backend:8080`.
+Set `DISMAL_API_HOST_PORT` or `DISMAL_ADMIN_HOST_PORT` if these loopback ports
+are occupied. Keep the original Compose project and volume when updating an
+existing install.
+
+A fresh PostgreSQL volume needs a compatible Dismal PostgreSQL backup. The
+repository's V1 baseline is empty, so later migrations expect existing tables.
+The deploy script checks the schema before starting the API. On a shared VPS,
+coordinate the final proxy reload because it affects the shared proxy process.
 
 ## 1) Clone repo on VPS
 ```

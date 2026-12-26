@@ -60,9 +60,18 @@ public class InventoryService {
                 .orElseThrow(() -> new ResourceNotFoundException("Software not found with ID: " + request.softwareId()));
 
         String serial = request.licenseKey().trim();
-        if (licenseRepository.findBySoftwareId(software.getId()).stream()
-                .anyMatch(existing -> serial.equalsIgnoreCase(existing.getLicenseKey().trim()))) {
-            throw new ConflictException("El numero de serie ya existe para este producto: " + serial);
+        String secondaryImei = request.secondaryImei() == null ? null : request.secondaryImei().trim();
+        if (secondaryImei != null && (!Boolean.TRUE.equals(software.getPhysicalProduct())
+                || !secondaryImei.matches("[0-9]{15}") || !serial.matches("[0-9]{15}")
+                || secondaryImei.equals(serial))) {
+            throw new BadRequestException("Ingresa dos IMEI distintos de 15 digitos para la unidad.");
+        }
+        if (licenseRepository.findBySoftwareId(software.getId()).stream().anyMatch(existing ->
+                serial.equalsIgnoreCase(existing.getLicenseKey().trim())
+                        || serial.equals(existing.getSecondaryImei())
+                        || (secondaryImei != null && (secondaryImei.equals(existing.getLicenseKey().trim())
+                        || secondaryImei.equals(existing.getSecondaryImei()))))) {
+            throw new ConflictException("Uno de los identificadores ya existe para este producto.");
         }
         if (Boolean.TRUE.equals(software.getPhysicalProduct())) {
             if (!Boolean.TRUE.equals(software.getSerialTracked()) && software.getStockQuantity() != null
@@ -77,6 +86,7 @@ public class InventoryService {
         }
         License license = License.builder()
                 .licenseKey(serial)
+                .secondaryImei(secondaryImei)
                 .purchasePrice(request.purchasePrice())
                 .maxActivations(request.maxActivations() != null ? request.maxActivations() : 1)
                 .status(LicenseStatus.ACTIVE)
@@ -152,15 +162,16 @@ public class InventoryService {
 
     @Transactional(readOnly = true)
     public List<StockSummaryResponse> getStockSummary() {
-        List<StockSummaryView> rows = licenseRepository.getStockSummary();
-        return rows.stream()
-                .map(row -> new StockSummaryResponse(
-                        row.getSoftwareId(),
-                        row.getSoftwareName(),
-                        row.getAvailableCount() != null ? row.getAvailableCount() : 0L,
-                        row.getAssignedCount() != null ? row.getAssignedCount() : 0L
-                ))
-                .toList();
+        var rows = licenseRepository.getStockSummary().stream()
+                .collect(java.util.stream.Collectors.toMap(StockSummaryView::getSoftwareId, row -> row));
+        return softwareRepository.findAll().stream().map(product -> {
+            StockSummaryView row = rows.get(product.getId());
+            long available = Boolean.TRUE.equals(product.getPhysicalProduct())
+                    ? Math.max(0, product.getStockQuantity() - product.getReservedQuantity())
+                    : row != null && row.getAvailableCount() != null ? row.getAvailableCount() : 0L;
+            long assigned = row != null && row.getAssignedCount() != null ? row.getAssignedCount() : 0L;
+            return new StockSummaryResponse(product.getId(), product.getName(), available, assigned);
+        }).toList();
     }
 
     @Transactional(readOnly = true)
@@ -229,7 +240,8 @@ public class InventoryService {
                 license.getSoftware().getId(),
                 license.getSoftware().getName(),
                 owner != null ? owner.getId() : null,
-                owner != null ? owner.getEmail() : null
+                owner != null ? owner.getEmail() : null,
+                license.getSecondaryImei()
         );
     }
 }

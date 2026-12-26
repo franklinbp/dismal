@@ -48,7 +48,7 @@ public class AccountIdentityService {
     private final CustomerMarketService customerMarketService;
     private final SecureRandom secureRandom = new SecureRandom();
 
-    @Value("${app.account.ec-storefront-url:https://dismal.net}")
+    @Value("${app.account.ec-storefront-url:https://dismalec.com}")
     private String ecuadorStorefrontUrl;
 
     @Transactional

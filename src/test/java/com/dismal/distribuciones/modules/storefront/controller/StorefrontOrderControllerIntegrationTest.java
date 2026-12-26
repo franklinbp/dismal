@@ -105,6 +105,12 @@ class StorefrontOrderControllerIntegrationTest {
     @Autowired
     private CustomerMarketService customerMarketService;
 
+    @Autowired
+    private com.dismal.distribuciones.modules.sales.service.SalesService salesService;
+
+    @Autowired
+    private com.dismal.distribuciones.modules.storefront.service.StorefrontOrderService orderService;
+
     @BeforeEach
     void setUp() {
         saleFulfillmentRepository.deleteAll();
@@ -119,11 +125,63 @@ class StorefrontOrderControllerIntegrationTest {
         userRepository.deleteAll();
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void onlyOneChannelCanCommitTheLastUnit(boolean serialized) throws Exception {
+        Software product = softwareRepository.saveAndFlush(Software.builder()
+                .name(serialized ? "Samsung Galaxy" : "Cargador USB-C").physicalProduct(true)
+                .serialTracked(serialized).stockQuantity(1).price(BigDecimal.TEN).build());
+        if (serialized) {
+            licenseRepository.saveAndFlush(License.builder().software(product)
+                    .licenseKey("SN-" + UUID.randomUUID()).purchasePrice(BigDecimal.ONE).build());
+        }
+        User buyer = userRepository.saveAndFlush(User.builder()
+                .firstname("Caja").lastname("Cliente").email("caja-ultima@example.com")
+                .password("test").role(Role.USER).customerType(CustomerType.FINAL).enabled(true).build());
+        var sale = salesService.createSale(new com.dismal.distribuciones.modules.sales.dto.CreateSaleRequest(
+                buyer.getId(), com.dismal.distribuciones.modules.sales.domain.SaleType.CASH, StorefrontCountry.EC,
+                List.of(new com.dismal.distribuciones.modules.sales.dto.SaleItemRequest(
+                        product.getId(), 1, BigDecimal.TEN, List.of()))));
+        var order = new StorefrontOrderRequest("EC", "final", StorefrontCheckoutMethod.BANK_TRANSFER,
+                new StorefrontCustomerRequest("Web", "Cliente", "web-ultima@example.com", "+593999999999", null,
+                        "CompraSegura123"),
+                List.of(new StorefrontOrderItemRequest(product.getId(), 1)));
+        var start = new java.util.concurrent.CountDownLatch(1);
+        try (var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var counter = executor.submit(() -> {
+                start.await();
+                try {
+                    salesService.confirmSale(sale.id());
+                    return true;
+                } catch (com.dismal.distribuciones.exception.InsufficientStockException unavailable) {
+                    return false;
+                }
+            });
+            var web = executor.submit(() -> {
+                start.await();
+                try {
+                    orderService.createPendingOrder(order);
+                    return true;
+                } catch (com.dismal.distribuciones.exception.BadRequestException unavailable) {
+                    assertThat(unavailable).hasMessageContaining("existencias");
+                    return false;
+                }
+            });
+            start.countDown();
+            assertThat(counter.get(20, java.util.concurrent.TimeUnit.SECONDS))
+                    .isNotEqualTo(web.get(20, java.util.concurrent.TimeUnit.SECONDS));
+            Software remaining = softwareRepository.findById(product.getId()).orElseThrow();
+            assertThat(remaining.getStockQuantity() - remaining.getReservedQuantity()).isZero();
+        }
+    }
+
     @Test
     void createsPendingOrderWithoutCreatingSaleOrAssigningLicense() throws Exception {
         Software software = softwareRepository.save(Software.builder()
                 .name("Windows 11 Pro")
                 .price(new BigDecimal("99.00"))
+                .physicalProduct(true)
                 .stockQuantity(100)
                 .reservedQuantity(0)
                 .platform("Windows")
@@ -166,6 +224,7 @@ class StorefrontOrderControllerIntegrationTest {
         Software software = softwareRepository.save(Software.builder()
                 .name("Microsoft 365")
                 .price(new BigDecimal("100.00"))
+                .physicalProduct(true)
                 .stockQuantity(100)
                 .reservedQuantity(0)
                 .platform("Office")
@@ -195,6 +254,7 @@ class StorefrontOrderControllerIntegrationTest {
         Software software = softwareRepository.save(Software.builder()
                 .name("Kaspersky Standard")
                 .price(new BigDecimal("50.00"))
+                .physicalProduct(true)
                 .stockQuantity(100)
                 .reservedQuantity(0)
                 .platform("Antivirus")
@@ -234,6 +294,8 @@ class StorefrontOrderControllerIntegrationTest {
         Software software = softwareRepository.save(Software.builder()
                 .name("Windows 11 Home")
                 .price(new BigDecimal("80.00"))
+                .physicalProduct(true)
+                .serialTracked(true)
                 .stockQuantity(100)
                 .reservedQuantity(0)
                 .platform("Windows")
@@ -272,6 +334,19 @@ class StorefrontOrderControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value(StorefrontOrderStatus.PREPARING.name()));
 
+        mockMvc.perform(post("/api/v1/storefront/orders/" + orderNumber + "/ready"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/storefront/orders/" + orderNumber + "/ship")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "carrier", "Transporte EC", "trackingNumber", "GUIA-001",
+                                "unitIdentifiers", List.of(license.getLicenseKey())))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trackingNumber").value("GUIA-001"));
+        mockMvc.perform(post("/api/v1/storefront/orders/" + orderNumber + "/deliver"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DELIVERED"));
+
         var savedOrder = storefrontOrderRepository.findByOrderNumber(orderNumber).orElseThrow();
         assertThat(savedOrder.getSaleId()).isNotNull();
         assertThat(saleRepository.findById(savedOrder.getSaleId()).orElseThrow().getStatus()).isEqualTo(SaleStatus.PAID);
@@ -292,7 +367,7 @@ class StorefrontOrderControllerIntegrationTest {
         mockMvc.perform(get("/api/v1/storefront/account/orders")
                         .with(user("pago@example.com").authorities(() -> "USER")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].licenses[0].licenseKey").isNotEmpty());
+                .andExpect(jsonPath("$.content[0].licenses").isEmpty());
     }
 
     @Test
@@ -300,6 +375,8 @@ class StorefrontOrderControllerIntegrationTest {
         Software software = softwareRepository.save(Software.builder()
                 .name("Microsoft 365 Empresa")
                 .price(new BigDecimal("75.00"))
+                .physicalProduct(true)
+                .serialTracked(true)
                 .stockQuantity(100)
                 .reservedQuantity(0)
                 .platform("Office")
@@ -337,7 +414,8 @@ class StorefrontOrderControllerIntegrationTest {
         mockMvc.perform(post("/api/public/storefront/orders")
                         .with(user("credito@example.com").authorities(() -> "USER"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(objectMapper.writeValueAsString(objectMapper.valueToTree(request)
+                                .<com.fasterxml.jackson.databind.node.ObjectNode>deepCopy().put("deliveryMethod", "PICKUP"))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value(StorefrontOrderStatus.PREPARING.name()))
                 .andExpect(jsonPath("$.checkoutMethod").value(StorefrontCheckoutMethod.CUSTOMER_CREDIT.name()))
@@ -353,6 +431,19 @@ class StorefrontOrderControllerIntegrationTest {
         assertThat(userRepository.findByEmail("credito@example.com").orElseThrow().getCreditUsed())
                 .isEqualByComparingTo("100.00");
         assertThat(licenseRepository.findById(license.getId()).orElseThrow().getOwner()).isNotNull();
+        String pickupOrder = storefrontOrderRepository.findAll().getFirst().getOrderNumber();
+        mockMvc.perform(post("/api/v1/storefront/orders/" + pickupOrder + "/ready")
+                        .with(user("operador@example.com").authorities(() -> "ADMIN")))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/storefront/orders/" + pickupOrder + "/pickup")
+                        .with(user("operador@example.com").authorities(() -> "ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "unitIdentifiers", List.of(license.getLicenseKey())))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DELIVERED"));
+        assertThat(storefrontOrderRepository.findByOrderNumber(pickupOrder).orElseThrow().getPickedUpBy())
+                .isEqualTo("operador@example.com");
     }
 
     @Test
@@ -360,6 +451,8 @@ class StorefrontOrderControllerIntegrationTest {
         Software software = softwareRepository.save(Software.builder()
                 .name("Windows 11 Transferencia")
                 .price(new BigDecimal("90.00"))
+                .physicalProduct(true)
+                .serialTracked(true)
                 .stockQuantity(100)
                 .reservedQuantity(0)
                 .platform("Windows")
@@ -445,10 +538,62 @@ class StorefrontOrderControllerIntegrationTest {
     }
 
     @Test
+    void retriesReuseTheReservationAndExpiryReleasesItOnce() throws Exception {
+        Software product = softwareRepository.save(Software.builder()
+                .name("Cargador").physicalProduct(true).stockQuantity(1).price(BigDecimal.TEN).build());
+        var order = new StorefrontOrderRequest("EC", "final", StorefrontCheckoutMethod.BANK_TRANSFER,
+                new StorefrontCustomerRequest("Prueba", "Cliente", "retry-checkout@example.com", "+593999999999", null,
+                        "CompraSegura123"),
+                List.of(new StorefrontOrderItemRequest(product.getId(), 1)));
+        com.fasterxml.jackson.databind.node.ObjectNode payload = objectMapper.valueToTree(order);
+        payload.put("checkoutKey", UUID.randomUUID().toString());
+        String body = objectMapper.writeValueAsString(payload);
+        mockMvc.perform(post("/api/public/storefront/orders").with(anonymous())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated());
+        var created = storefrontOrderRepository.findAll().getFirst();
+        mockMvc.perform(post("/api/public/storefront/orders").with(anonymous())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.orderNumber").value(created.getOrderNumber()));
+        assertThat(storefrontOrderRepository.count()).isEqualTo(1);
+        assertThat(softwareRepository.findById(product.getId()).orElseThrow().getReservedQuantity()).isEqualTo(1);
+
+        var cutoff = java.time.LocalDateTime.now().plusMinutes(1);
+        orderService.expireUnpaidOrder(created.getOrderNumber(), cutoff);
+        orderService.expireUnpaidOrder(created.getOrderNumber(), cutoff);
+        assertThat(created.getStatus()).isEqualTo(StorefrontOrderStatus.CANCELLED);
+        assertThat(softwareRepository.findById(product.getId()).orElseThrow().getReservedQuantity()).isZero();
+    }
+
+    @Test
+    void rejectsForeignCurrencyAndShippingCountry() throws Exception {
+        Software product = softwareRepository.save(Software.builder()
+                .name("Cargador").physicalProduct(true).stockQuantity(1).price(BigDecimal.TEN).build());
+        var order = new StorefrontOrderRequest("EC", "final", StorefrontCheckoutMethod.BANK_TRANSFER,
+                new StorefrontCustomerRequest("Prueba", "Cliente", "no-comprar@example.com", "+593999999999", null,
+                        "CompraSegura123"),
+                List.of(new StorefrontOrderItemRequest(product.getId(), 1)));
+        com.fasterxml.jackson.databind.node.ObjectNode payload = objectMapper.valueToTree(order);
+        payload.put("currency", "PEN");
+        mockMvc.perform(post("/api/public/storefront/orders").with(anonymous())
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(payload)))
+                .andExpect(status().isBadRequest());
+
+        payload.put("currency", "USD");
+        ((com.fasterxml.jackson.databind.node.ObjectNode) payload.path("shipping")).put("country", "PE");
+        mockMvc.perform(post("/api/public/storefront/orders").with(anonymous())
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(payload)))
+                .andExpect(status().isBadRequest());
+        assertThat(softwareRepository.findById(product.getId()).orElseThrow().getReservedQuantity()).isZero();
+    }
+
+    @Test
     void customerCanCancelOwnPendingOrderWithoutDeletingHistory() throws Exception {
         Software software = softwareRepository.save(Software.builder()
                 .name("Windows 11 Cancelable")
                 .price(new BigDecimal("45.00"))
+                .physicalProduct(true)
                 .stockQuantity(100)
                 .reservedQuantity(0)
                 .platform("Windows")
@@ -478,12 +623,14 @@ class StorefrontOrderControllerIntegrationTest {
                 .andExpect(jsonPath("$.status").value(StorefrontOrderStatus.PENDING_PAYMENT.name()));
 
         String orderNumber = storefrontOrderRepository.findAll().get(0).getOrderNumber();
+        assertThat(softwareRepository.findById(software.getId()).orElseThrow().getReservedQuantity()).isEqualTo(1);
         mockMvc.perform(post("/api/v1/storefront/account/orders/" + orderNumber + "/cancel")
                         .with(user("cancelar@example.com").authorities(() -> "USER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value(StorefrontOrderStatus.CANCELLED.name()))
                 .andExpect(jsonPath("$.paymentRequired").value(false));
 
+        assertThat(softwareRepository.findById(software.getId()).orElseThrow().getReservedQuantity()).isZero();
         var cancelled = storefrontOrderRepository.findByOrderNumber(orderNumber).orElseThrow();
         assertThat(cancelled.getStatus()).isEqualTo(StorefrontOrderStatus.CANCELLED);
         assertThat(cancelled.getItems()).hasSize(1);
@@ -532,6 +679,7 @@ class StorefrontOrderControllerIntegrationTest {
         Software software = softwareRepository.save(Software.builder()
                 .name("Microsoft 365 Multimercado")
                 .price(new BigDecimal("100.00"))
+                .physicalProduct(true)
                 .stockQuantity(100)
                 .reservedQuantity(0)
                 .platform("Office")

@@ -6,7 +6,7 @@ type PageMetadata = { title: string; description: string };
 
 const metadata: Record<StoreView, PageMetadata> = {
   home: {
-    title: "Productos físicos para hogares y negocios",
+    title: "Teléfonos y accesorios en Ecuador",
     description: "Compra productos físicos con precios claros, existencias verificadas, seguimiento y soporte Dismal."
   },
   catalog: {
@@ -15,10 +15,10 @@ const metadata: Record<StoreView, PageMetadata> = {
   },
   offers: {
     title: "Ofertas y productos destacados",
-    description: "Consulta promociones vigentes de software con validación de precio, país y disponibilidad."
+    description: "Consulta promociones vigentes de telefonía con validación de precio, país y disponibilidad."
   },
   wholesale: {
-    title: "Programa para distribuidores de software",
+    title: "Programa para distribuidores de telefonía",
     description: "Acceso para distribuidores aprobados con precios privados, historial y compras por volumen."
   },
   about: {
@@ -31,7 +31,7 @@ const metadata: Record<StoreView, PageMetadata> = {
   },
   terms: {
     title: "Términos de compra",
-    description: "Condiciones generales aplicables a órdenes, pagos y entrega digital en la tienda Dismal."
+    description: "Condiciones generales aplicables a órdenes, pagos y entrega física en la tienda Dismal."
   },
   privacy: {
     title: "Privacidad y seguridad",
@@ -39,7 +39,7 @@ const metadata: Record<StoreView, PageMetadata> = {
   },
   refunds: {
     title: "Garantía y devoluciones",
-    description: "Consulta el proceso de soporte, revisión, reemplazo y devoluciones para productos digitales."
+    description: "Consulta el proceso de soporte, revisión, reemplazo y devoluciones para teléfonos y accesorios."
   }
 };
 

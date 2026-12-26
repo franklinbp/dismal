@@ -1,22 +1,10 @@
-import {
-  Boxes,
-  FileSpreadsheet,
-  MonitorCog,
-  Palette,
-  ServerCog,
-  ShieldCheck,
-  type LucideIcon
-} from "lucide-react";
+import { Boxes, Cable, Smartphone, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import type { StorefrontProduct } from "../types";
 
 const categoryIcons: Array<[RegExp, LucideIcon, string]> = [
-  [/windows/i, MonitorCog, "windows"],
-  [/(office|microsoft 365)/i, FileSpreadsheet, "office"],
-  [/(antivirus|seguridad)/i, ShieldCheck, "security"],
-  [/(diseño|productividad)/i, Palette, "design"],
-  [/servidor/i, ServerCog, "server"],
-  [/combo/i, Boxes, "combo"]
+  [/telefonía/i, Smartphone, "default"],
+  [/accesorios/i, Cable, "default"]
 ];
 
 type ProductArtworkProps = {

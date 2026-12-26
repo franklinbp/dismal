@@ -11,7 +11,6 @@ import com.dismal.distribuciones.modules.security.customer.service.CustomerMarke
 import com.dismal.distribuciones.modules.storefront.domain.StorefrontCountry;
 import com.dismal.distribuciones.modules.store.domain.Software;
 import com.dismal.distribuciones.modules.store.repository.SoftwareRepository;
-import com.dismal.distribuciones.modules.store.repository.LicenseRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -34,7 +33,6 @@ import java.util.UUID;
 public class PublicCatalogController {
 
     private final SoftwareRepository softwareRepository;
-    private final LicenseRepository licenseRepository;
     private final UserRepository userRepository;
     private final PricingService pricingService;
     private final CustomerMarketService customerMarketService;
@@ -46,6 +44,7 @@ public class PublicCatalogController {
         User customer = getCurrentUser();
         String countryCode = normalizeCountry(country);
         List<PublicProductResponse> response = softwareRepository.findAll().stream()
+                .filter(software -> Boolean.TRUE.equals(software.getPhysicalProduct()))
                 .map(software -> toResponse(software, customer, countryCode))
                 .toList();
         return ResponseEntity.ok(response);
@@ -59,6 +58,7 @@ public class PublicCatalogController {
         User customer = getCurrentUser();
         String countryCode = normalizeCountry(country);
         Software software = softwareRepository.findById(id)
+                .filter(product -> Boolean.TRUE.equals(product.getPhysicalProduct()))
                 .orElseThrow(() -> new ResourceNotFoundException("Software not found with ID: " + id));
         return ResponseEntity.ok(toResponse(software, customer, countryCode));
     }
@@ -77,9 +77,7 @@ public class PublicCatalogController {
         BigDecimal effectivePrice = wholesalePrice != null ? wholesalePrice : finalPrice;
         PriceListType priceType = PriceListType.from(countryCode, effectiveCustomerType);
         boolean physicalProduct = Boolean.TRUE.equals(software.getPhysicalProduct());
-        int availableQuantity = physicalProduct
-                ? Math.max(0, valueOrZero(software.getStockQuantity()) - valueOrZero(software.getReservedQuantity()))
-                : Math.toIntExact(Math.min(Integer.MAX_VALUE, licenseRepository.countAvailableActivations(software.getId())));
+        int availableQuantity = Math.max(0, valueOrZero(software.getStockQuantity()) - valueOrZero(software.getReservedQuantity()));
         return new PublicProductResponse(
                 software.getId(),
                 software.getName(),
@@ -88,6 +86,10 @@ public class PublicCatalogController {
                 software.getImageUrl(),
                 software.getSku(),
                 software.getBrand(),
+                software.getModel(),
+                software.getVariant(),
+                software.getColor(),
+                software.getStorageCapacity(),
                 physicalProduct,
                 availableQuantity,
                 availableQuantity > 0,
@@ -100,7 +102,7 @@ public class PublicCatalogController {
     }
 
     private String normalizeCountry(String country) {
-        return "EC";
+        return StorefrontCountry.from(country).name();
     }
 
     private int valueOrZero(Integer value) {

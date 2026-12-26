@@ -8,10 +8,7 @@ api.dismal.vip              -> API Spring Boot en el VPS
 dismalec.com                -> tienda publica en hosting compartido
 ```
 
-Dismal opera exclusivamente en Ecuador, usa USD y admite dos tipos de producto:
-
-- fisico: controla stock disponible, reserva, despacho y seguimiento;
-- digital: controla licencias o activaciones y su entrega.
+Dismal vende teléfonos y accesorios en Ecuador, con precios en USD. Usa PostgreSQL en una red privada de Compose. El panel consulta su API por esa red y Traefik publica los dominios de Dismal.
 
 El catalogo publico conserva visibles los productos sin stock para informar al cliente, pero el backend impide vender cantidades que no estan disponibles.
 
@@ -20,11 +17,9 @@ El catalogo publico conserva visibles los productos sin stock para informar al c
 ```env
 CORS_ALLOWED_ORIGINS=https://dismalec.com,https://www.dismalec.com,https://dismal.vip,https://www.dismal.vip
 ACCOUNT_EC_STOREFRONT_URL=https://dismalec.com
-ACCOUNT_PE_STOREFRONT_URL=https://dismalec.com
 DISMAL_CRM_WHATSAPP_ID_BY_COUNTRY=EC:34
 ```
 
-`ACCOUNT_PE_STOREFRONT_URL` se conserva temporalmente por compatibilidad con datos y versiones anteriores; no habilita ventas en Peru.
 
 ## Actualizar el VPS
 
@@ -38,10 +33,10 @@ git pull --ff-only
 docker compose -f docker-compose.yml -f config/easypanel/docker-compose.override.yml up -d --build backend web
 docker compose ps
 curl -sS http://127.0.0.1:9002/actuator/health
-docker compose exec -T web sh -lc 'echo "$BASE_API_URL"; getent hosts dismal-api'
+docker compose exec -T web sh -lc 'echo "$BASE_API_URL"; getent hosts backend'
 ```
 
-La respuesta de salud debe indicar `UP`; el contenedor web debe mostrar `http://dismal-api:8080`. Ese alias exclusivo evita que Dismal utilice el backend de Maleskin.
+La respuesta de salud debe indicar `UP`; el contenedor web debe mostrar `http://backend:8080`. Los puertos locales se pueden ajustar con `DISMAL_API_HOST_PORT` y `DISMAL_ADMIN_HOST_PORT`. Conserva el proyecto y volumen existentes de Compose. Para una base nueva, restaura primero una copia PostgreSQL compatible de Dismal porque V1 no genera las tablas iniciales.
 
 ## Publicar la tienda en el hosting compartido
 
@@ -58,9 +53,8 @@ Suba el contenido de `apps/storefront/dist/ecuador/` al document root de `dismal
 
 ## Verificacion posterior
 
-- Iniciar sesion en `https://dismal.vip` y confirmar que no aparecen datos de Maleskin.
+- Iniciar sesion en `https://dismal.vip` y confirmar que el catálogo y las cuentas pertenecen a Dismal.
 - Crear o editar un producto fisico con SKU, marca y stock.
-- Crear o editar un producto digital y cargar sus activaciones/licencias.
-- Confirmar que ambos aparecen en `https://dismalec.com`, incluso con disponibilidad cero.
-- Confirmar que un pedido fisico exige datos de entrega y que un pedido digital no los exige.
+- Confirmar que el producto aparece en `https://dismalec.com`, incluso con disponibilidad cero.
+- Confirmar que un pedido para envío exige dirección y que el retiro en local permite continuar sin ella.
 - Confirmar que una solicitud con pais distinto de `EC` recibe HTTP 400.

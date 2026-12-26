@@ -13,8 +13,17 @@ public record StorefrontOrderRequest(
         StorefrontCheckoutMethod checkoutMethod,
         @Valid @NotNull StorefrontCustomerRequest customer,
         @Valid @NotNull StorefrontShippingRequest shipping,
-        @Valid @NotEmpty List<StorefrontOrderItemRequest> items
+        @Valid @NotEmpty List<StorefrontOrderItemRequest> items,
+        com.dismal.distribuciones.modules.storefront.domain.DeliveryMethod deliveryMethod,
+        java.util.UUID checkoutKey,
+        String currency
 ) {
+    public StorefrontOrderRequest(String country, String customerType, StorefrontCheckoutMethod checkoutMethod,
+                                  StorefrontCustomerRequest customer, StorefrontShippingRequest shipping,
+                                  List<StorefrontOrderItemRequest> items) {
+        this(country, customerType, checkoutMethod, customer, shipping, items, null, null, null);
+    }
+
     public StorefrontOrderRequest(
             String country,
             String customerType,

@@ -34,8 +34,8 @@ const countries: Record<CountryCode, CountryConfig> = {
     supportPhone: "Soporte por WhatsApp",
     whatsappNumber: (import.meta.env.VITE_WHATSAPP_EC || "").replace(/\D/g, ""),
     telegramHandle: normalizeTelegramHandle(import.meta.env.VITE_TELEGRAM_EC),
-    headline: "Productos físicos y digitales para Ecuador",
-    paymentMethods: ["Pago sujeto a confirmación", "Entrega física o digital"]
+    headline: "Telefonía y accesorios en Ecuador",
+    paymentMethods: ["Pago sujeto a confirmación", "Envío en Ecuador o retiro en local"]
   }
 };
 

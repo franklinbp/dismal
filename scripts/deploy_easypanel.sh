@@ -6,6 +6,7 @@ SCRIPT_DIR=${0%/*}
 ROOT_DIR=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 COMPOSE_OVERRIDE="$ROOT_DIR/config/easypanel/docker-compose.override.yml"
 TRAEFIK_TEMPLATE="$ROOT_DIR/config/easypanel/traefik-dismal.template.yml"
+cd "$ROOT_DIR"
 
 read_env_value() {
   KEY=$1
@@ -109,6 +110,13 @@ printf '%s\n' "$TRAEFIK_NETWORKS" | grep -Fx "$NETWORK_ID" >/dev/null 2>&1 ||
 
 printf 'Validando Docker Compose...\n'
 compose config --quiet
+
+printf 'Verificando el esquema PostgreSQL de Dismal...\n'
+compose up -d --wait db
+HAS_SCHEMA=$(compose exec -T db psql -XAt -v ON_ERROR_STOP=1 -U dismal -d dismal_db \
+  -c "SELECT to_regclass('public.software') IS NOT NULL AND to_regclass('public.sales') IS NOT NULL;")
+[ "$HAS_SCHEMA" = "t" ] ||
+  fail "La base PostgreSQL de Dismal no tiene el esquema inicial. Verifica el proyecto y volumen de Compose. Si es una instalacion nueva, restaura primero una copia PostgreSQL de Dismal."
 
 printf 'Construyendo y actualizando Dismal...\n'
 compose up -d --build
